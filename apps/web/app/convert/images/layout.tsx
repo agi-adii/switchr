@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free Image Converter Online - WebP, PNG, JPG, HEIC, AVIF",
@@ -22,12 +21,12 @@ export const metadata: Metadata = {
     "switchr image converter",
   ],
   alternates: {
-    canonical: `${siteUrl}/convert/images`,
+    canonical: getAbsoluteUrl("/convert/images"),
   },
   openGraph: {
     title: "Free Image Converter Online - WebP, PNG, JPG, HEIC | Switchr",
     description: "Convert WebP, PNG, JPG, AVIF, HEIC, and SVG locally with zero server uploads and total privacy.",
-    url: `${siteUrl}/convert/images`,
+    url: getAbsoluteUrl("/convert/images"),
     siteName: "Switchr",
     type: "website",
     images: [

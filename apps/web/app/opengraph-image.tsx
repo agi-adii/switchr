@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
 export const alt = "Switchr - Free Universal File Converter & PDF Suite";
 export const size = {
   width: 1200,

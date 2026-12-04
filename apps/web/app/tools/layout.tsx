@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "All In-Browser File Tools & PDF Utilities Directory",
@@ -17,12 +16,12 @@ export const metadata: Metadata = {
     "switchr tools",
   ],
   alternates: {
-    canonical: `${siteUrl}/tools`,
+    canonical: getAbsoluteUrl("/tools"),
   },
   openGraph: {
     title: "All In-Browser File Tools & PDF Utilities | Switchr",
     description: "Free, client-side photo enhancer, PDF tools, compressor, archive studio, and converters.",
-    url: `${siteUrl}/tools`,
+    url: getAbsoluteUrl("/tools"),
     siteName: "Switchr",
     type: "website",
     images: [

@@ -1,4 +1,5 @@
 import React from "react";
+import { SITE_URL, getAbsoluteUrl } from "@/lib/site-config";
 
 interface JsonLdProps {
   type?: "website" | "app" | "faq";
@@ -6,7 +7,7 @@ interface JsonLdProps {
 }
 
 export function JsonLd({ type = "website", faqs }: JsonLdProps) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+  const siteUrl = SITE_URL;
 
   const webAppSchema = {
     "@context": "https://schema.org",
@@ -142,8 +143,7 @@ export function ToolJsonLd({
   faqs,
   breadcrumbs,
 }: ToolJsonLdProps) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
-  const canonicalUrl = url.startsWith("http") ? url : `${siteUrl}${url}`;
+  const canonicalUrl = url.startsWith("http") ? url : getAbsoluteUrl(url);
 
   const appSchema = {
     "@context": "https://schema.org",
@@ -219,7 +219,7 @@ export function ToolJsonLd({
             "@type": "ListItem",
             "position": idx + 1,
             "name": crumb.name,
-            "item": crumb.url.startsWith("http") ? crumb.url : `${siteUrl}${crumb.url}`,
+            "item": crumb.url.startsWith("http") ? crumb.url : getAbsoluteUrl(crumb.url),
           })),
         }
       : null;

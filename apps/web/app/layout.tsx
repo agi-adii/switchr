@@ -25,11 +25,10 @@ const geistMono = Geist_Mono({
 });
 
 import { JsonLd } from "@/components/seo/json-ld";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { SITE_URL } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Switchr - Free Universal File Converter & PDF Suite",
     template: "%s | Switchr",
@@ -69,7 +68,7 @@ export const metadata: Metadata = {
     telephone: false,
   },
   alternates: {
-    canonical: siteUrl,
+    canonical: SITE_URL,
   },
   verification: {
     google: "tmqaM3yKYddbFFhrHWett8KIfDMxuujgomlHbUN5RL4",
@@ -77,7 +76,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: siteUrl,
+    url: SITE_URL,
     siteName: "Switchr",
     title: "Switchr - Free Universal File Converter & PDF Suite",
     description:

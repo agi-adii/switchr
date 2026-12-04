@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAbsoluteUrl } from "@/lib/site-config";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Mail, MessageSquare, ExternalLink, HelpCircle, Heart, Sparkles } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +17,32 @@ export const metadata: Metadata = {
   description:
     "Get in touch with the Switchr team. Report issues, request new file format converters, or view our open source repository.",
   alternates: {
-    canonical: "https://switchrx.vercel.app/contact",
+    canonical: getAbsoluteUrl("/contact"),
+  },
+  openGraph: {
+    title: "Contact Us | Switchr",
+    description:
+      "Get in touch with the Switchr team. Report issues, request new file format converters, or view our open source repository.",
+    url: getAbsoluteUrl("/contact"),
+    siteName: "Switchr",
+    type: "website",
+    images: [
+      {
+        url: "/api/og?title=Contact%20Switchr&subtitle=Support%2C%20Feedback%20%26%20Format%20Requests",
+        width: 1200,
+        height: 630,
+        alt: "Contact Switchr",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Contact Us | Switchr",
+    description:
+      "Get in touch with the Switchr team. Report issues, request new file format converters, or view our open source repository.",
+    images: [
+      "/api/og?title=Contact%20Switchr&subtitle=Support%2C%20Feedback%20%26%20Format%20Requests",
+    ],
   },
 };
 

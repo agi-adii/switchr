@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "About Switchr - 100% Private, Client-Side File Conversion",
@@ -11,12 +12,14 @@ export const metadata: Metadata = {
     "webassembly file converter",
   ],
   alternates: {
-    canonical: "https://switchrx.vercel.app/about",
+    canonical: getAbsoluteUrl("/about"),
   },
   openGraph: {
     title: "About Switchr - Privacy-First File Conversion",
     description: "Discover why Switchr keeps your files 100% private with local WebAssembly processing.",
-    url: "https://switchrx.vercel.app/about",
+    url: getAbsoluteUrl("/about"),
+    siteName: "Switchr",
+    type: "website",
     images: [
       {
         url: "/api/og?title=About%20Switchr&badge=Zero%20Server%20Uploads",
@@ -25,6 +28,12 @@ export const metadata: Metadata = {
         alt: "About Switchr",
       },
     ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About Switchr - Privacy-First File Conversion",
+    description: "Discover why Switchr keeps your files 100% private with local WebAssembly processing.",
+    images: ["/api/og?title=About%20Switchr&badge=Zero%20Server%20Uploads"],
   },
 };
 

@@ -363,8 +363,9 @@ export default function HomePage() {
             >
               <Link
                 href={stat.href}
-                className={`stat-card relative flex flex-col items-center justify-center p-5 rounded-2xl border border-border/70 bg-card/75 backdrop-blur-sm text-center overflow-hidden gap-1 transition-all ${stat.border} hover:shadow-lg block group`}
+                className={`stat-card relative flex flex-col items-center justify-center p-5 rounded-2xl border border-white/15 bg-white/[0.06] hover:bg-white/[0.1] backdrop-blur-xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] text-center overflow-hidden gap-1 transition-all ${stat.border} hover:shadow-[0_12px_36px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.22)] block group`}
               >
+                <div className="glass-specular" />
                 <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-1 group-hover:scale-110 transition-transform`}>
                   <Icon className={`w-5 h-5 ${stat.color}`} />
                 </div>

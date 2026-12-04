@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAbsoluteUrl } from "@/lib/site-config";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ShieldCheck, Lock, EyeOff, Server, HardDrive, CheckCircle2 } from "lucide-react";
 
@@ -7,7 +8,32 @@ export const metadata: Metadata = {
   description:
     "Learn how Switchr protects your privacy. 100% client-side file conversion with zero server uploads, no cookies, and no tracking.",
   alternates: {
-    canonical: "https://switchrx.vercel.app/privacy",
+    canonical: getAbsoluteUrl("/privacy"),
+  },
+  openGraph: {
+    title: "Privacy Policy | Switchr",
+    description:
+      "Learn how Switchr protects your privacy. 100% client-side file conversion with zero server uploads, no cookies, and no tracking.",
+    url: getAbsoluteUrl("/privacy"),
+    siteName: "Switchr",
+    type: "website",
+    images: [
+      {
+        url: "/api/og?title=Privacy%20Policy&subtitle=Zero%20Server%20Uploads%2C%20No%20Cookies%20%26%20No%20Tracking",
+        width: 1200,
+        height: 630,
+        alt: "Privacy Policy - Switchr",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy Policy | Switchr",
+    description:
+      "Learn how Switchr protects your privacy. 100% client-side file conversion with zero server uploads, no cookies, and no tracking.",
+    images: [
+      "/api/og?title=Privacy%20Policy&subtitle=Zero%20Server%20Uploads%2C%20No%20Cookies%20%26%20No%20Tracking",
+    ],
   },
 };
 

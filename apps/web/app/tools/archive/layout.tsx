@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free ZIP Tool Online - Extract, Unzip & Create ZIP Files",
@@ -20,13 +19,13 @@ export const metadata: Metadata = {
     "switchr archive",
   ],
   alternates: {
-    canonical: `${siteUrl}/tools/archive`,
+    canonical: getAbsoluteUrl("/tools/archive"),
   },
   openGraph: {
     title: "Free Online ZIP Tool - Extract & Create ZIP Archives | Switchr",
     description:
       "Open, extract, inspect, and bundle ZIP and TAR archives in-browser with complete privacy and zero server uploads.",
-    url: `${siteUrl}/tools/archive`,
+    url: getAbsoluteUrl("/tools/archive"),
     siteName: "Switchr",
     type: "website",
     images: [

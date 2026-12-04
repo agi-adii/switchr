@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free File Compressor Online - Compress Images, PDF & Media",
@@ -20,13 +19,13 @@ export const metadata: Metadata = {
     "switchr compressor",
   ],
   alternates: {
-    canonical: `${siteUrl}/compress`,
+    canonical: getAbsoluteUrl("/compress"),
   },
   openGraph: {
     title: "Free File Compressor Online - Compress Images & PDF | Switchr",
     description:
       "Shrink image and PDF file sizes by up to 80% directly in your browser with smart adaptive quantization and complete privacy.",
-    url: `${siteUrl}/compress`,
+    url: getAbsoluteUrl("/compress"),
     siteName: "Switchr",
     type: "website",
     images: [

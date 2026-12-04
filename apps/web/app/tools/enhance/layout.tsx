@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "AI Photo Enhancer & 4K Upscaler Online Free (Real-ESRGAN)",
@@ -21,13 +20,13 @@ export const metadata: Metadata = {
     "switchr ai enhancer",
   ],
   alternates: {
-    canonical: `${siteUrl}/tools/enhance`,
+    canonical: getAbsoluteUrl("/tools/enhance"),
   },
   openGraph: {
     title: "AI Photo Enhancer & 4K Upscaler Online Free | Switchr",
     description:
       "Upscale images to 4K, sharpen blurry photos, and calibrate tone locally with Real-ESRGAN neural networks and zero cloud uploads.",
-    url: `${siteUrl}/tools/enhance`,
+    url: getAbsoluteUrl("/tools/enhance"),
     siteName: "Switchr",
     type: "website",
     images: [

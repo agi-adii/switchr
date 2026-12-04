@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAbsoluteUrl, SITE_URL } from "@/lib/site-config";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { HelpCircle, ShieldCheck, Zap, HardDrive, Wifi, Layers, Lock } from "lucide-react";
 import Link from "next/link";
@@ -8,7 +9,32 @@ export const metadata: Metadata = {
   description:
     "Everything you need to know about Switchr: zero server uploads, privacy architecture, supported formats, file limits, and offline capability.",
   alternates: {
-    canonical: "https://switchrx.vercel.app/faq",
+    canonical: getAbsoluteUrl("/faq"),
+  },
+  openGraph: {
+    title: "Frequently Asked Questions (FAQ) | Switchr",
+    description:
+      "Everything you need to know about Switchr: zero server uploads, privacy architecture, supported formats, file limits, and offline capability.",
+    url: getAbsoluteUrl("/faq"),
+    siteName: "Switchr",
+    type: "website",
+    images: [
+      {
+        url: "/api/og?title=Frequently%20Asked%20Questions&subtitle=Privacy%2C%20Supported%20Formats%20%26%20Offline%20Capabilities",
+        width: 1200,
+        height: 630,
+        alt: "Switchr FAQ",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Frequently Asked Questions (FAQ) | Switchr",
+    description:
+      "Everything you need to know about Switchr: zero server uploads, privacy architecture, supported formats, and offline capability.",
+    images: [
+      "/api/og?title=Frequently%20Asked%20Questions&subtitle=Privacy%2C%20Supported%20Formats%20%26%20Offline%20Capabilities",
+    ],
   },
 };
 
@@ -113,13 +139,13 @@ export default function FaqPage() {
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": "https://switchrx.vercel.app",
+        "item": SITE_URL,
       },
       {
         "@type": "ListItem",
         "position": 2,
         "name": "FAQ",
-        "item": "https://switchrx.vercel.app/faq",
+        "item": getAbsoluteUrl("/faq"),
       },
     ],
   };

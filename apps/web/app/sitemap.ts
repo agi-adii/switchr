@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { getAllPseoSlugs } from "@/lib/pseo-registry";
+import { SITE_URL } from "@/lib/site-config";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+  const siteUrl = SITE_URL;
   const lastModified = new Date();
 
   const routes: Array<{

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { SITE_URL, getAbsoluteUrl } from "@/lib/site-config";
 import {
   PSEO_PAIRS,
   getPseoPairBySlug,
@@ -30,8 +31,7 @@ export async function generateMetadata({
     };
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
-  const canonicalUrl = `${siteUrl}/convert/${config.slug}`;
+  const canonicalUrl = getAbsoluteUrl(`/convert/${config.slug}`);
   const fullTitle = `${config.title} | Switchr`;
 
   return {
@@ -87,8 +87,7 @@ export default async function PseoConverterPage({ params }: PageProps) {
     notFound();
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
-  const pageUrl = `${siteUrl}/convert/${config.slug}`;
+  const pageUrl = getAbsoluteUrl(`/convert/${config.slug}`);
 
   // Structured Data 1: WebApplication Schema
   const webAppSchema = {
@@ -154,13 +153,13 @@ export default async function PseoConverterPage({ params }: PageProps) {
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": siteUrl,
+        "item": SITE_URL,
       },
       {
         "@type": "ListItem",
         "position": 2,
         "name": "Convert",
-        "item": `${siteUrl}/convert`,
+        "item": getAbsoluteUrl("/convert"),
       },
       {
         "@type": "ListItem",

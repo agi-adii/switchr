@@ -3,6 +3,14 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": [
+        "NEXT_PUBLIC_SITE_URL",
+        "NEXT_PUBLIC_FALLBACK_SITE_URL",
+        "NEXT_PUBLIC_SECONDARY_DOMAINS",
+        "NEXT_PUBLIC_ENABLE_DOMAIN_REDIRECT",
+        "SITE_URL",
+        "ENABLE_DOMAIN_REDIRECT"
+      ],
       "outputs": [".next/**", "!.next/cache/**"]
     },
     "lint": {

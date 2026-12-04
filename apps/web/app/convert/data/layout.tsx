@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free Data Converter Online - JSON to CSV, CSV to JSON, XML",
@@ -17,12 +16,12 @@ export const metadata: Metadata = {
     "switchr data converter",
   ],
   alternates: {
-    canonical: `${siteUrl}/convert/data`,
+    canonical: getAbsoluteUrl("/convert/data"),
   },
   openGraph: {
     title: "Instant Free Data Converter Online (JSON, CSV, XML) | Switchr",
     description: "Convert and transform structured data files right in your browser with complete privacy.",
-    url: `${siteUrl}/convert/data`,
+    url: getAbsoluteUrl("/convert/data"),
     siteName: "Switchr",
     type: "website",
     images: [

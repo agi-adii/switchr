@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free Audio Converter Online - MP3, WAV, FLAC, OGG, AAC",
@@ -19,12 +18,12 @@ export const metadata: Metadata = {
     "switchr audio converter",
   ],
   alternates: {
-    canonical: `${siteUrl}/convert/audio`,
+    canonical: getAbsoluteUrl("/convert/audio"),
   },
   openGraph: {
     title: "Free High-Fidelity Audio Converter Online | Switchr",
     description: "Convert WAV, MP3, FLAC, AAC, and OGG audio tracks right in your browser with zero server uploads.",
-    url: `${siteUrl}/convert/audio`,
+    url: getAbsoluteUrl("/convert/audio"),
     siteName: "Switchr",
     type: "website",
     images: [

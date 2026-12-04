@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free Video Converter Online - MP4, WebM, MOV, AVI to GIF",
@@ -20,12 +19,12 @@ export const metadata: Metadata = {
     "switchr video converter",
   ],
   alternates: {
-    canonical: `${siteUrl}/convert/video`,
+    canonical: getAbsoluteUrl("/convert/video"),
   },
   openGraph: {
     title: "Free Video Converter Online - MP4, WebM, MOV, GIF | Switchr",
     description: "Convert video formats with WebAssembly & WebCodecs. 100% private, client-side video conversion with zero server uploads.",
-    url: `${siteUrl}/convert/video`,
+    url: getAbsoluteUrl("/convert/video"),
     siteName: "Switchr",
     type: "website",
     images: [

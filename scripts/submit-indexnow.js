@@ -1,21 +1,35 @@
+const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://switchrsite.xyz")
+  .trim()
+  .replace(/\/+$/, "");
+const normalizedSiteUrl = /^https?:\/\//i.test(rawSiteUrl)
+  ? rawSiteUrl
+  : `https://${rawSiteUrl}`;
+const parsedUrl = new URL(normalizedSiteUrl);
+const host = parsedUrl.host;
+const baseUrl = `${parsedUrl.protocol}//${host}`;
+
 const payload = {
-  host: "switchrx.vercel.app",
+  host,
   key: "f513dbbf346f48a88ae041219951d186",
-  keyLocation: "https://switchrx.vercel.app/f513dbbf346f48a88ae041219951d186.txt",
+  keyLocation: `${baseUrl}/f513dbbf346f48a88ae041219951d186.txt`,
   urlList: [
-    "https://switchrx.vercel.app/",
-    "https://switchrx.vercel.app/convert",
-    "https://switchrx.vercel.app/convert/images",
-    "https://switchrx.vercel.app/convert/video",
-    "https://switchrx.vercel.app/convert/audio",
-    "https://switchrx.vercel.app/convert/documents",
-    "https://switchrx.vercel.app/convert/data",
-    "https://switchrx.vercel.app/pdf-tools",
-    "https://switchrx.vercel.app/compress",
-    "https://switchrx.vercel.app/tools",
-    "https://switchrx.vercel.app/tools/enhance",
-    "https://switchrx.vercel.app/tools/archive",
-    "https://switchrx.vercel.app/about",
+    `${baseUrl}/`,
+    `${baseUrl}/convert`,
+    `${baseUrl}/convert/images`,
+    `${baseUrl}/convert/video`,
+    `${baseUrl}/convert/audio`,
+    `${baseUrl}/convert/documents`,
+    `${baseUrl}/convert/data`,
+    `${baseUrl}/pdf-tools`,
+    `${baseUrl}/compress`,
+    `${baseUrl}/tools`,
+    `${baseUrl}/tools/enhance`,
+    `${baseUrl}/tools/archive`,
+    `${baseUrl}/about`,
+    `${baseUrl}/faq`,
+    `${baseUrl}/privacy`,
+    `${baseUrl}/terms`,
+    `${baseUrl}/contact`,
   ],
 };
 

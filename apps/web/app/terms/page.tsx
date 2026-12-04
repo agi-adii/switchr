@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAbsoluteUrl, SITE_URL } from "@/lib/site-config";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { FileText, CheckCircle2, AlertCircle, Shield, Scale } from "lucide-react";
 
@@ -7,7 +8,32 @@ export const metadata: Metadata = {
   description:
     "Terms of service for Switchr. A free public client-side file transformation and PDF utility platform.",
   alternates: {
-    canonical: "https://switchrx.vercel.app/terms",
+    canonical: getAbsoluteUrl("/terms"),
+  },
+  openGraph: {
+    title: "Terms of Service | Switchr",
+    description:
+      "Terms of service for Switchr. A free public client-side file transformation and PDF utility platform.",
+    url: getAbsoluteUrl("/terms"),
+    siteName: "Switchr",
+    type: "website",
+    images: [
+      {
+        url: "/api/og?title=Terms%20of%20Service&subtitle=Switchr%20Client-Side%20File%20Utility%20Platform",
+        width: 1200,
+        height: 630,
+        alt: "Terms of Service - Switchr",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Terms of Service | Switchr",
+    description:
+      "Terms of service for Switchr. A free public client-side file transformation and PDF utility platform.",
+    images: [
+      "/api/og?title=Terms%20of%20Service&subtitle=Switchr%20Client-Side%20File%20Utility%20Platform",
+    ],
   },
 };
 
@@ -37,7 +63,7 @@ export default function TermsOfServicePage() {
             1. Acceptance of Terms
           </h2>
           <p>
-            By accessing or using Switchr (https://switchrx.vercel.app), you agree to be bound by these Terms of Service. If you do not agree with any part of these terms, you should discontinue use of the platform immediately.
+            By accessing or using Switchr ({SITE_URL}), you agree to be bound by these Terms of Service. If you do not agree with any part of these terms, you should discontinue use of the platform immediately.
           </p>
         </section>
 

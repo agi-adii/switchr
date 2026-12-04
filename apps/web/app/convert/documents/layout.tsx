@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free Document Converter Online - PDF, DOCX, PPTX, TXT",
@@ -19,12 +18,12 @@ export const metadata: Metadata = {
     "switchr documents",
   ],
   alternates: {
-    canonical: `${siteUrl}/convert/documents`,
+    canonical: getAbsoluteUrl("/convert/documents"),
   },
   openGraph: {
     title: "Secure Free Document Converter Online | Switchr",
     description: "Convert documents locally with complete confidentiality. No uploads to third-party servers.",
-    url: `${siteUrl}/convert/documents`,
+    url: getAbsoluteUrl("/convert/documents"),
     siteName: "Switchr",
     type: "website",
     images: [

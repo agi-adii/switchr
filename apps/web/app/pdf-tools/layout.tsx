@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://switchrx.vercel.app";
+import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Free PDF Tools Online - Convert, Merge, Split, Protect & Edit PDF",
@@ -24,13 +23,13 @@ export const metadata: Metadata = {
     "switchr pdf",
   ],
   alternates: {
-    canonical: `${siteUrl}/pdf-tools`,
+    canonical: getAbsoluteUrl("/pdf-tools"),
   },
   openGraph: {
     title: "Free PDF Tools Online - Convert, Merge, Split & Protect | Switchr",
     description:
       "100% private in-browser PDF suite. Convert photos to PDF, extract images, protect & unlock PDF files directly on your device with zero server uploads.",
-    url: `${siteUrl}/pdf-tools`,
+    url: getAbsoluteUrl("/pdf-tools"),
     siteName: "Switchr",
     type: "website",
     images: [
