@@ -71,7 +71,10 @@ export const metadata: Metadata = {
     canonical: SITE_URL,
   },
   verification: {
-    google: "tmqaM3yKYddbFFhrHWett8KIfDMxuujgomlHbUN5RL4",
+    google: [
+      "KY0A2DRa9eMCY5BYLwB-Dy-IFnitn4mHueFzb0lEO-o",
+      "tmqaM3yKYddbFFhrHWett8KIfDMxuujgomlHbUN5RL4",
+    ],
   },
   openGraph: {
     type: "website",
@@ -145,9 +148,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <meta name="google-site-verification" content="tmqaM3yKYddbFFhrHWett8KIfDMxuujgomlHbUN5RL4" />
-      </head>
+      <head />
       <body
         className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-background font-sans antialiased flex flex-col pb-16 md:pb-0 relative overflow-x-hidden`}
       >
