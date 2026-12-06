@@ -2,7 +2,8 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
 import {
@@ -121,23 +122,29 @@ const PDF_FAQS = [
   },
 ];
 
-export default function PdfToolsPage() {
-  const [activeTab, setActiveTab] = useState<"images" | "pdfToImage" | "protect" | "unlock" | "text" | "pages">("images");
+type PdfToolTab = "images" | "pdfToImage" | "protect" | "unlock" | "text" | "pages";
 
-  // Read URL param if available (?tab=pdf-to-image, ?tab=protect, ?tab=unlock)
+function PdfTabSync({ onSelectTab }: { onSelectTab: (t: PdfToolTab) => void }) {
+  const searchParams = useSearchParams();
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tab = params.get("tab");
-      if (tab === "pdf-to-image" || tab === "pdfToImage") {
-        setActiveTab("pdfToImage");
-      } else if (tab === "protect" || tab === "protect-pdf") {
-        setActiveTab("protect");
-      } else if (tab === "unlock" || tab === "unlock-pdf") {
-        setActiveTab("unlock");
-      }
+    const tab = searchParams.get("tab");
+    if (tab === "pdf-to-image" || tab === "pdfToImage") {
+      onSelectTab("pdfToImage");
+    } else if (tab === "protect" || tab === "protect-pdf") {
+      onSelectTab("protect");
+    } else if (tab === "unlock" || tab === "unlock-pdf") {
+      onSelectTab("unlock");
+    } else if (tab === "text" || tab === "text-to-pdf") {
+      onSelectTab("text");
+    } else if (tab === "images" || tab === "images-to-pdf") {
+      onSelectTab("images");
     }
-  }, []);
+  }, [searchParams, onSelectTab]);
+  return null;
+}
+
+export default function PdfToolsPage() {
+  const [activeTab, setActiveTab] = useState<PdfToolTab>("images");
 
   // -------------------------------------------------------------
   // Tab 1: Images to PDF state
@@ -608,6 +615,14 @@ export default function PdfToolsPage() {
 
   return (
     <div className="w-full max-w-4xl mx-auto py-8 px-4 sm:px-6">
+      <Suspense fallback={null}>
+        <PdfTabSync
+          onSelectTab={(t) => {
+            setActiveTab(t);
+            setGeneratedPdfUrl(null);
+          }}
+        />
+      </Suspense>
       <Breadcrumbs items={[{ label: "PDF Tools" }]} />
 
       <div className="text-center space-y-2 mb-8">
@@ -670,35 +685,34 @@ export default function PdfToolsPage() {
       {/* Tab 1: Images to PDF */}
       {activeTab === "images" && (
         <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden">
-          <div className="glass-specular" />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">Multi-Image &amp; HEIC to PDF Builder</h3>
-                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-extrabold border border-blue-400/30">
+                <h3 className="font-bold text-base text-[#181A20]">Multi-Image &amp; HEIC to PDF Builder</h3>
+                <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 text-[10px] font-extrabold border border-blue-500/20">
                   HEIC / HEIF
                 </span>
               </div>
-              <p className="text-xs text-white/70 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Upload iPhone/Apple photos (.HEIC), JPG, PNG, or WEBP, arrange page sequence, and export as a unified A4 PDF document.
               </p>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs text-white/70">
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
                 <span>Layout:</span>
                 <select
                   value={orientation}
                   onChange={(e) => setOrientation(e.target.value as any)}
-                  className="bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/20 text-white font-medium text-xs cursor-pointer focus:outline-none"
+                  className="bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-[#181A20] font-medium text-xs cursor-pointer focus:outline-none"
                 >
-                  <option value="auto" className="bg-[#0d0d14] text-white">Auto-Fit</option>
-                  <option value="portrait" className="bg-[#0d0d14] text-white">Portrait</option>
-                  <option value="landscape" className="bg-[#0d0d14] text-white">Landscape</option>
+                  <option value="auto" className="bg-white text-[#181A20]">Auto-Fit</option>
+                  <option value="portrait" className="bg-white text-[#181A20]">Portrait</option>
+                  <option value="landscape" className="bg-white text-[#181A20]">Landscape</option>
                 </select>
               </div>
 
-              <label className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground text-xs font-bold rounded-xl cursor-pointer hover:bg-primary/90 transition-all shadow-md hover:shadow-primary/25">
+              <label className="flex items-center gap-2 px-4 py-2 bg-[#EE5448] text-white text-xs font-bold rounded-xl cursor-pointer hover:bg-[#dc4438] transition-all shadow-sm">
                 <FilePlus2 className="w-4 h-4" />
                 Add Photos / HEIC
                 <input
@@ -722,19 +736,19 @@ export default function PdfToolsPage() {
                   return (
                     <div
                       key={idx}
-                      className="flex items-center justify-between p-3 rounded-xl border border-white/15 bg-white/10 backdrop-blur-md text-xs text-white shadow-sm"
+                      className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-[#181A20] shadow-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-white/20 text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-full bg-[#181A20] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="font-medium truncate text-white">{imgFile.name}</span>
+                        <span className="font-medium truncate text-[#181A20]">{imgFile.name}</span>
                         {isHeic && (
-                          <span className="px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 text-[9px] font-extrabold border border-blue-400/30 shrink-0">
+                          <span className="px-1.5 py-0.2 rounded bg-blue-500/10 text-blue-700 text-[9px] font-extrabold border border-blue-500/20 shrink-0">
                             Apple HEIC
                           </span>
                         )}
-                        <span className="text-white/60 font-mono shrink-0">
+                        <span className="text-slate-500 font-mono shrink-0">
                           ({formatFileSize(imgFile.size)})
                         </span>
                       </div>
@@ -743,14 +757,14 @@ export default function PdfToolsPage() {
                         <button
                           disabled={idx === 0}
                           onClick={() => moveImage(idx, "up")}
-                          className="p-1 rounded hover:bg-white/15 text-white/70 disabled:opacity-30 cursor-pointer transition-colors"
+                          className="p-1 rounded hover:bg-slate-200 text-slate-500 disabled:opacity-30 cursor-pointer transition-colors"
                           title="Move up"
                         >
                           <ArrowUpDown className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => removeImage(idx)}
-                          className="p-1 rounded hover:bg-destructive/20 text-white/70 hover:text-red-400 cursor-pointer transition-colors"
+                          className="p-1 rounded hover:bg-red-50 text-slate-500 hover:text-red-600 cursor-pointer transition-colors"
                           title="Remove"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -761,17 +775,17 @@ export default function PdfToolsPage() {
                 })}
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/15">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <button
                   onClick={() => setImages([])}
-                  className="px-4 py-2 text-xs font-semibold text-white/70 hover:text-white cursor-pointer transition-colors"
+                  className="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-[#181A20] cursor-pointer transition-colors"
                 >
                   Clear All
                 </button>
                 <button
                   onClick={handleGenerateImagesPdf}
                   disabled={isBuildingPdf}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md hover:shadow-red-500/25 disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-2 px-6 py-2.5 bg-[#EE5448] hover:bg-[#dc4438] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   {isBuildingPdf ? "Compiling PDF..." : `Create PDF (${images.length} Pages)`}
@@ -779,10 +793,10 @@ export default function PdfToolsPage() {
               </div>
             </div>
           ) : (
-            <div className="text-center py-14 text-white/60 space-y-2">
-              <ImageIcon className="w-12 h-12 mx-auto opacity-40 text-white/50" />
-              <p className="text-sm font-semibold text-white/80">No images uploaded yet</p>
-              <p className="text-xs text-white/50">Click &ldquo;Add Photos / HEIC&rdquo; above to compile your PDF.</p>
+            <div className="text-center py-14 text-slate-500 space-y-2">
+              <ImageIcon className="w-12 h-12 mx-auto text-slate-300" />
+              <p className="text-sm font-semibold text-[#181A20]">No images uploaded yet</p>
+              <p className="text-xs text-slate-500">Click &ldquo;Add Photos / HEIC&rdquo; above to compile your PDF.</p>
             </div>
           )}
 
@@ -807,19 +821,18 @@ export default function PdfToolsPage() {
       {/* Tab 2: PDF to Image */}
       {activeTab === "pdfToImage" && (
         <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden">
-          <div className="glass-specular" />
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-white/15 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">PDF to High-Res Image Extractor</h3>
-                <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 text-[10px] font-extrabold border border-red-400/30">
+                <h3 className="font-bold text-base text-[#181A20]">PDF to High-Res Image Extractor</h3>
+                <span className="px-2 py-0.5 rounded-full bg-red-500/10 text-red-700 text-[10px] font-extrabold border border-red-500/20">
                   PNG / JPG / WebP
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold border border-emerald-400/30">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[10px] font-extrabold border border-emerald-500/20">
                   Batch ZIP
                 </span>
               </div>
-              <p className="text-xs text-white/70 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Convert PDF pages into crystal-clear images with full client-side privacy. Download single pages or the entire document as a ZIP.
               </p>
             </div>
@@ -827,7 +840,7 @@ export default function PdfToolsPage() {
             {pdfFile && (
               <button
                 onClick={resetPdfToImage}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white/80 hover:text-white rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 transition-all shrink-0 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-700 hover:text-[#181A20] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Choose Another PDF
@@ -851,11 +864,10 @@ export default function PdfToolsPage() {
                 }
               }}
               onClick={() => pdfInputRef.current?.click()}
-              className={`glass-dropzone rounded-3xl p-10 sm:p-14 text-center cursor-pointer transition-all ${
+              className={`glass-dropzone rounded-3xl p-10 sm:p-14 text-center cursor-pointer transition-all group ${
                 isDraggingPdf ? "glass-dropzone-active" : ""
               }`}
             >
-              <div className="glass-specular" />
               <input
                 ref={pdfInputRef}
                 type="file"
@@ -867,13 +879,13 @@ export default function PdfToolsPage() {
                   }
                 }}
               />
-              <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 text-red-300 flex items-center justify-center mx-auto mb-4 backdrop-blur-sm shadow-sm group-hover:scale-105 transition-transform">
-                <UploadCloud className="w-8 h-8" />
+              <div className="w-14 h-14 rounded-xl bg-[#EE5448] text-white flex items-center justify-center mx-auto mb-4 shadow-sm group-hover:scale-105 transition-transform">
+                <UploadCloud className="w-7 h-7" />
               </div>
-              <h4 className="text-base sm:text-lg font-bold text-white mb-1.5">
-                Drop your PDF file here, or <span className="text-red-400 underline underline-offset-2">browse</span>
+              <h4 className="text-base sm:text-lg font-bold text-[#181A20] mb-1.5">
+                Drop your PDF file here, or <span className="text-[#EE5448] underline underline-offset-2">browse</span>
               </h4>
-              <p className="text-xs text-white/70 max-w-sm mx-auto leading-relaxed">
+              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
                 Supports single or multi-page documents. Rendered 100% locally in your browser.
               </p>
             </div>
@@ -1173,23 +1185,22 @@ export default function PdfToolsPage() {
       {/* Tab 3: Protect PDF */}
       {activeTab === "protect" && (
         <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden">
-          <div className="glass-specular" />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">Password Protect &amp; Encrypt PDF</h3>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold border border-emerald-400/30">
+                <h3 className="font-bold text-base text-[#181A20]">Password Protect &amp; Encrypt PDF</h3>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[10px] font-extrabold border border-emerald-500/20">
                   100% Private
                 </span>
               </div>
-              <p className="text-xs text-white/70 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Encrypt any PDF with user password protection and custom security permissions right in your browser.
               </p>
             </div>
             {protectFile && (
               <button
                 onClick={resetProtectPdf}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#181A20] transition-all cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Change File
@@ -1387,23 +1398,22 @@ export default function PdfToolsPage() {
       {/* Tab 4: Unlock PDF */}
       {activeTab === "unlock" && (
         <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden">
-          <div className="glass-specular" />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">Unlock Password Protected PDF</h3>
-                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-extrabold border border-blue-400/30">
+                <h3 className="font-bold text-base text-[#181A20]">Unlock Password Protected PDF</h3>
+                <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 text-[10px] font-extrabold border border-blue-500/20">
                   Instant Decrypt
                 </span>
               </div>
-              <p className="text-xs text-white/70 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Remove passwords and security restrictions from encrypted PDF files directly on your local device.
               </p>
             </div>
             {unlockFile && (
               <button
                 onClick={resetUnlockPdf}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#181A20] transition-all cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Change File
@@ -1558,22 +1568,21 @@ export default function PdfToolsPage() {
       {/* Tab 5: Text to PDF */}
       {activeTab === "text" && (
         <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-4 overflow-hidden">
-          <div className="glass-specular" />
           <div>
-            <label className="block text-xs font-semibold text-white mb-1.5">
+            <label className="block text-xs font-semibold text-[#181A20] mb-1.5">
               Document Title
             </label>
             <input
               type="text"
               value={textTitle}
               onChange={(e) => setTextTitle(e.target.value)}
-              className="w-full bg-white/10 border border-white/20 text-white placeholder:text-white/40 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 backdrop-blur-md"
+              className="w-full bg-slate-50 border border-slate-200 text-[#181A20] placeholder:text-slate-400 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#EE5448]/30 focus:border-[#EE5448]"
               placeholder="Enter document title (e.g. Project Notes)"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-white mb-1.5">
+            <label className="block text-xs font-semibold text-[#181A20] mb-1.5">
               Text Content
             </label>
             <textarea
@@ -1581,7 +1590,7 @@ export default function PdfToolsPage() {
               value={textContent}
               onChange={(e) => setTextContent(e.target.value)}
               placeholder="Paste or type notes, plain text, or document paragraphs here..."
-              className="w-full bg-white/10 border border-white/20 text-white placeholder:text-white/40 rounded-xl p-4 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/40 backdrop-blur-md"
+              className="w-full bg-slate-50 border border-slate-200 text-[#181A20] placeholder:text-slate-400 rounded-xl p-4 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#EE5448]/30 focus:border-[#EE5448]"
             />
           </div>
 
@@ -1589,7 +1598,7 @@ export default function PdfToolsPage() {
             <button
               onClick={handleGenerateTextPdf}
               disabled={isBuildingPdf || !textContent.trim()}
-              className="flex items-center gap-2 px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md hover:shadow-red-500/25 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 bg-[#EE5448] hover:bg-[#dc4438] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               Generate &amp; Download PDF
@@ -1597,15 +1606,15 @@ export default function PdfToolsPage() {
           </div>
 
           {generatedPdfUrl && (
-            <div className="p-4 rounded-2xl bg-green-500/15 border border-green-500/30 flex items-center justify-between backdrop-blur-md">
-              <div className="flex items-center gap-2 text-green-300 text-xs font-bold">
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold">
                 <FileText className="w-4 h-4" />
                 Your text PDF has been generated!
               </div>
               <a
                 href={generatedPdfUrl}
                 download="switchr-document.pdf"
-                className="py-2 px-4 bg-green-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-green-700 transition-colors shadow-sm"
+                className="py-2 px-4 bg-[#189B6E] text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-[#14835d] transition-colors shadow-sm"
               >
                 Download PDF
               </a>

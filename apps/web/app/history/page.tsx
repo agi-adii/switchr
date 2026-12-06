@@ -30,6 +30,25 @@ export default function HistoryPage() {
     toast.success("History cleared");
   };
 
+  const handleDownloadHistoryItem = async (item: HistoryItem) => {
+    if (!item.downloadUrl) return;
+    try {
+      const res = await fetch(item.downloadUrl);
+      if (!res.ok) throw new Error("Expired");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `switchr-${item.fileName.replace(/\.[^/.]+$/, "")}.${item.toFormat}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch {
+      toast.info(
+        "This in-memory file expired after closing or reloading the browser tab. Convert the file again to download a fresh copy."
+      );
+    }
+  };
+
   return (
     <div className="w-full max-w-4xl mx-auto py-8 px-4 sm:px-6">
       <Breadcrumbs items={[{ label: "History" }]} />
@@ -95,14 +114,14 @@ export default function HistoryPage() {
 
                 <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                   {item.downloadUrl && (
-                    <a
-                      href={item.downloadUrl}
-                      download={`switchr-${item.fileName.split(".")[0]}.${item.toFormat}`}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors shadow-sm"
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadHistoryItem(item)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors shadow-sm cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download
-                    </a>
+                    </button>
                   )}
                   <button
                     onClick={() => handleDelete(item.id)}

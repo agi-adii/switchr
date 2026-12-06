@@ -2,7 +2,8 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
 import { jsonToCsv, csvToJson, jsonToXml, xmlToJson } from "@/lib/converters/data-converter";
@@ -49,6 +50,23 @@ const DATA_FAQS = [
   },
 ];
 
+function DataQuerySync({
+  onSync,
+}: {
+  onSync: (from: "json" | "csv" | "xml", to: string) => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const from = searchParams.get("from")?.toLowerCase();
+    const to = searchParams.get("to")?.toLowerCase();
+    if (from === "json" || from === "csv" || from === "xml") {
+      const defaultTo = from === "json" ? "csv" : "json";
+      onSync(from, to || defaultTo);
+    }
+  }, [searchParams, onSync]);
+  return null;
+}
+
 export default function DataConverterPage() {
   const [activeTab, setActiveTab] = useState<"json" | "csv" | "xml">("json");
   const [targetFormat, setTargetFormat] = useState<string>("csv");
@@ -77,23 +95,47 @@ export default function DataConverterPage() {
 
     try {
       let result = "";
+      let parsedPreview: any[] = [];
+
+      const toPreviewArray = (val: any): any[] => {
+        if (Array.isArray(val)) return val;
+        if (val && typeof val === "object") return [val];
+        return [];
+      };
+
       if (activeTab === "json" && targetFormat === "csv") {
         result = jsonToCsv(inputText);
-        setPreviewRows(JSON.parse(inputText));
+        parsedPreview = toPreviewArray(JSON.parse(inputText));
+      } else if (activeTab === "json" && targetFormat === "xml") {
+        result = jsonToXml(inputText);
+        parsedPreview = toPreviewArray(JSON.parse(inputText));
       } else if (activeTab === "csv" && targetFormat === "json") {
         const parsed = csvToJson(inputText);
         result = JSON.stringify(parsed, null, 2);
-        setPreviewRows(parsed);
-      } else if (activeTab === "json" && targetFormat === "xml") {
-        result = jsonToXml(inputText);
-        setPreviewRows([]);
+        parsedPreview = toPreviewArray(parsed);
+      } else if (activeTab === "csv" && targetFormat === "xml") {
+        const parsed = csvToJson(inputText);
+        result = jsonToXml(JSON.stringify(parsed), "records");
+        parsedPreview = toPreviewArray(parsed);
       } else if (activeTab === "xml" && targetFormat === "json") {
         const parsed = xmlToJson(inputText);
         result = JSON.stringify(parsed, null, 2);
-        setPreviewRows(Array.isArray(parsed) ? parsed : [parsed]);
+        parsedPreview = toPreviewArray(parsed);
+      } else if (activeTab === "xml" && targetFormat === "csv") {
+        const parsed = xmlToJson(inputText);
+        const rootVal = parsed && typeof parsed === "object" ? Object.values(parsed)[0] : parsed;
+        const inner =
+          rootVal && typeof rootVal === "object" && !Array.isArray(rootVal) && Object.keys(rootVal).length === 1
+            ? Object.values(rootVal)[0]
+            : rootVal;
+        const rows = toPreviewArray(inner);
+        result = jsonToCsv(JSON.stringify(rows));
+        parsedPreview = rows;
       } else {
         result = inputText;
       }
+
+      setPreviewRows(parsedPreview);
 
       setOutputText(result);
       saveHistoryItem({
@@ -126,6 +168,14 @@ export default function DataConverterPage() {
 
   return (
     <div className="w-full max-w-4xl mx-auto py-8 px-4 sm:px-6">
+      <Suspense fallback={null}>
+        <DataQuerySync
+          onSync={(from, to) => {
+            setActiveTab(from);
+            setTargetFormat(to);
+          }}
+        />
+      </Suspense>
       <Breadcrumbs items={[{ label: "Convert", href: "/convert" }, { label: "Data" }]} />
 
       <div className="text-center space-y-2 mb-8">
@@ -175,11 +225,13 @@ export default function DataConverterPage() {
               {activeTab === "csv" && (
                 <>
                   <option value="json">JSON Array</option>
+                  <option value="xml">XML Document</option>
                 </>
               )}
               {activeTab === "xml" && (
                 <>
                   <option value="json">JSON Object</option>
+                  <option value="csv">CSV Spreadsheet</option>
                 </>
               )}
             </select>

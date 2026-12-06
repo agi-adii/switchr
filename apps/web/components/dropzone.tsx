@@ -83,8 +83,8 @@ export function Dropzone() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       animate={{
-        borderColor: isDragging || isHovered ? "rgba(168, 85, 247, 0.7)" : "rgba(255, 255, 255, 0.18)",
-        backgroundColor: isDragging || isHovered ? "rgba(139, 92, 246, 0.12)" : "rgba(255, 255, 255, 0.035)",
+        borderColor: isDragging || isHovered ? "rgba(238, 84, 72, 0.6)" : "rgba(203, 213, 225, 1)",
+        backgroundColor: isDragging || isHovered ? "rgba(238, 84, 72, 0.04)" : "rgba(248, 250, 252, 1)",
         scale: isDragging ? 1.01 : 1,
       }}
       transition={{ duration: 0.2, ease: "easeOut" }}

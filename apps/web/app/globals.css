@@ -3,8 +3,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
   /* Define variables as colors */
   --color-background: var(--background);
@@ -52,47 +52,47 @@
 
 @layer base {
   :root {
-    --background: #04040a;
-    --foreground: #f4f4f5;
-    --card: #0d0d14;
-    --card-foreground: #f4f4f5;
-    --popover: #0d0d14;
-    --popover-foreground: #f4f4f5;
-    --primary: #d946ef;
-    --primary-foreground: #ffffff;
-    --secondary: #13131e;
-    --secondary-foreground: #f4f4f5;
-    --muted: #111118;
-    --muted-foreground: #a1a1aa;
-    --accent: #13131e;
-    --accent-foreground: #f4f4f5;
-    --destructive: #ef4444;
-    --destructive-foreground: #fafafa;
-    --border: #1f1f2e;
-    --input: #1f1f2e;
-    --ring: #d946ef;
-    --radius: 1rem;
+    --background: #EEF1F6;
+    --foreground: #181A20;
+    --card: #FFFFFF;
+    --card-foreground: #181A20;
+    --popover: #FFFFFF;
+    --popover-foreground: #181A20;
+    --primary: #EE5448;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F8FAFC;
+    --secondary-foreground: #181A20;
+    --muted: #F1F5F9;
+    --muted-foreground: #475569;
+    --accent: #F1F5F9;
+    --accent-foreground: #181A20;
+    --destructive: #DC2626;
+    --destructive-foreground: #FFFFFF;
+    --border: #E2E8F0;
+    --input: #CBD5E1;
+    --ring: #EE5448;
+    --radius: 0.75rem;
   }
   .dark {
-    --background: #04040a;
-    --foreground: #f4f4f5;
-    --card: #0d0d14;
-    --card-foreground: #f4f4f5;
-    --popover: #0d0d14;
-    --popover-foreground: #f4f4f5;
-    --primary: #d946ef;
-    --primary-foreground: #ffffff;
-    --secondary: #13131e;
-    --secondary-foreground: #f4f4f5;
-    --muted: #111118;
-    --muted-foreground: #a1a1aa;
-    --accent: #13131e;
-    --accent-foreground: #f4f4f5;
-    --destructive: #ef4444;
-    --destructive-foreground: #fafafa;
-    --border: #1f1f2e;
-    --input: #1f1f2e;
-    --ring: #d946ef;
+    --background: #EEF1F6;
+    --foreground: #181A20;
+    --card: #FFFFFF;
+    --card-foreground: #181A20;
+    --popover: #FFFFFF;
+    --popover-foreground: #181A20;
+    --primary: #EE5448;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F8FAFC;
+    --secondary-foreground: #181A20;
+    --muted: #F1F5F9;
+    --muted-foreground: #475569;
+    --accent: #F1F5F9;
+    --accent-foreground: #181A20;
+    --destructive: #DC2626;
+    --destructive-foreground: #FFFFFF;
+    --border: #E2E8F0;
+    --input: #CBD5E1;
+    --ring: #EE5448;
   }
 }
 
@@ -137,92 +137,73 @@
   }
 }
 
-/* Glassmorphic and smooth utility styles */
+/* Clean White Surface & Dropzone Utility Styles */
 .glass-surface {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.2);
+  background: #FFFFFF;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 4px 16px -2px rgba(15, 23, 42, 0.04);
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.2);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #FFFFFF;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  transition: all 0.15s ease;
 }
 
 .glass-card:hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.3);
+  background: #FFFFFF;
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
   transform: translateY(-2px);
 }
 
 .glass-dropzone {
   position: relative;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 2px dashed rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.2);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #F8FAFC;
+  border: 2px dashed #CBD5E1;
+  transition: all 0.18s ease;
   overflow: hidden;
 }
 
 .glass-dropzone:hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.3);
+  background: #FFFFFF;
+  border-color: #EE5448;
+  box-shadow: 0 4px 16px -4px rgba(238, 84, 72, 0.12);
 }
 
 .glass-dropzone-active {
-  background: rgba(139, 92, 246, 0.2) !important;
-  border-color: rgba(168, 85, 247, 0.8) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  box-shadow: 0 0 40px rgba(139, 92, 246, 0.35) !important;
-  transform: scale(0.995);
+  background: rgba(238, 84, 72, 0.06) !important;
+  border-color: #EE5448 !important;
+  box-shadow: 0 0 0 4px rgba(238, 84, 72, 0.12) !important;
+  transform: scale(0.997);
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.12);
+  background: #FFFFFF;
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .glass-specular {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-  pointer-events: none;
+  display: none;
 }
 
 .glass-panel {
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #FFFFFF;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 .smooth-card {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .smooth-card:hover {
   transform: translateY(-2px);
 }
 
-/* ── Navy Square-Pill Icon Button ── */
-/* Matches the dark navy icon style from the reference (like social platform icons) */
+/* ── Square-Pill Icon Button ── */
 .icon-btn {
   position: relative;
   display: inline-flex;
@@ -230,37 +211,28 @@
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 0.6rem;
-  background: linear-gradient(145deg, #0e0e1c, #141428);
-  border: 1px solid rgba(99, 102, 241, 0.22);
-  color: #a1a1b8;
+  border-radius: 0.5rem;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #475569;
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
-  transition:
-    background 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.22s ease,
-    color 0.22s ease,
-    box-shadow 0.22s ease,
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(0, 0, 0, 0.35) inset,
-    0 1px 0 rgba(255, 255, 255, 0.06) inset;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   text-decoration: none;
   flex-shrink: 0;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .icon-btn:hover {
-  background: linear-gradient(145deg, #13132a, #1b1b3a);
-  border-color: rgba(99, 102, 241, 0.5);
-  color: #e4e4f0;
-  box-shadow:
-    0 4px 14px rgba(99, 102, 241, 0.18),
-    0 0 0 1px rgba(0, 0, 0, 0.3) inset,
-    0 1px 0 rgba(255, 255, 255, 0.1) inset;
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #181A20;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
 .icon-btn:active {

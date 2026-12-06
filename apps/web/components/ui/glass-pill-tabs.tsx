@@ -27,7 +27,7 @@ export function GlassPillTabs<T extends string = string>({
 }: GlassPillTabsProps<T>) {
   return (
     <div
-      className={`inline-flex items-center gap-1 p-1.5 rounded-full bg-background/60 dark:bg-muted/40 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-lg shadow-black/5 overflow-x-auto max-w-full no-scrollbar ${className}`}
+      className={`inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-slate-200/90 shadow-xs overflow-x-auto max-w-full no-scrollbar ${className}`}
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
@@ -35,16 +35,16 @@ export function GlassPillTabs<T extends string = string>({
           <button
             key={tab.id}
             onClick={() => onChange(tab.id)}
-            className={`relative flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+            className={`relative flex items-center gap-2 px-4 sm:px-5 py-2 text-xs sm:text-sm font-medium rounded-full transition-colors whitespace-nowrap cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-[#EE5448]/40 ${
               isActive
-                ? "text-foreground font-bold"
-                : "text-muted-foreground hover:text-foreground/90"
+                ? "text-white font-semibold"
+                : "text-slate-600 hover:text-[#181A20]"
             }`}
           >
             {isActive && (
               <motion.div
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-full bg-white dark:bg-card shadow-md border border-white/50 dark:border-white/10"
+                className="absolute inset-0 rounded-full bg-[#181A20] shadow-sm"
                 transition={{ type: "spring", stiffness: 400, damping: 30 }}
               />
             )}

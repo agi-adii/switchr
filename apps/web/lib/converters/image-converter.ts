@@ -140,6 +140,34 @@ export async function convertImage(
 
         if (onProgress) onProgress(0.8);
 
+        if (formatNormalized === "gif") {
+          import("gifenc")
+            .then(({ GIFEncoder, quantize, applyPalette }) => {
+              const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+              const palette = quantize(imgData.data, 256);
+              const index = applyPalette(imgData.data, palette);
+              const gif = GIFEncoder();
+              gif.writeFrame(index, targetWidth, targetHeight, { palette });
+              gif.finish();
+              const bytes = gif.bytes();
+              const gifBlob = new Blob([bytes as any], { type: "image/gif" });
+              URL.revokeObjectURL(objectUrl);
+              if (onProgress) onProgress(1.0);
+              resolve({
+                blob: gifBlob,
+                url: URL.createObjectURL(gifBlob),
+                newSize: gifBlob.size,
+                width: targetWidth,
+                height: targetHeight,
+              });
+            })
+            .catch((gifErr) => {
+              URL.revokeObjectURL(objectUrl);
+              reject(gifErr);
+            });
+          return;
+        }
+
         canvas.toBlob(
           (blob) => {
             URL.revokeObjectURL(objectUrl);

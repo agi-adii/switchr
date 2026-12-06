@@ -49,7 +49,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Convert WebP, PNG, JPG, AVIF, SVG, BMP, GIF, and HEIC photos with custom compression and resolution.",
     href: "/convert/images",
     icon: FileImage,
-    accent: "text-blue-400 bg-blue-500/15 border border-blue-400/25",
+    accent: "#2E67C8",
     buttonText: "Open Image Converter",
     formats: ["JPG", "PNG", "WEBP", "AVIF"],
     category: "image",
@@ -60,7 +60,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Neural super-resolution, dynamic range calibration, exposure, 14 tone sliders, and 2x/4x clarity upscale.",
     href: "/tools/enhance",
     icon: Sparkles,
-    accent: "text-purple-400 bg-purple-500/15 border border-purple-400/25",
+    accent: "#8B3DB8",
     buttonText: "Launch AI Enhancer",
     formats: ["AI 4K", "Real-ESRGAN", "Sliders"],
     category: "image",
@@ -72,7 +72,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Reduce heavy photo and PDF file sizes client-side with smart adaptive quantization and real-time measurement.",
     href: "/compress",
     icon: Minimize2,
-    accent: "text-emerald-400 bg-emerald-500/15 border border-emerald-400/25",
+    accent: "#189B6E",
     buttonText: "Open File Compressor",
     formats: ["Images", "PDF Docs", "Quality"],
     category: "image",
@@ -83,7 +83,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Compile multiple photos, gallery screenshots, and iPhone HEIC files into a single printable PDF document.",
     href: "/pdf-tools?tab=images",
     icon: Layers,
-    accent: "text-sky-400 bg-sky-500/15 border border-sky-400/25",
+    accent: "#E6A825",
     buttonText: "Create PDF from Images",
     formats: ["Photos → PDF", "HEIC", "Reorder"],
     category: "pdf",
@@ -94,7 +94,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Extract individual high-resolution PNG, JPG, or WebP pages from multi-page PDFs, or download all as a ZIP.",
     href: "/pdf-tools?tab=pdfToImage",
     icon: FileImage,
-    accent: "text-red-400 bg-red-500/15 border border-red-400/25",
+    accent: "#EE5D4E",
     buttonText: "Extract PDF Pages",
     formats: ["PDF → PNG", "PDF → JPG", "ZIP Export"],
     category: "pdf",
@@ -105,7 +105,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Encrypt confidential PDF documents with 128-bit AES encryption, user/owner passwords, and print permissions.",
     href: "/pdf-tools?tab=protect",
     icon: Lock,
-    accent: "text-amber-400 bg-amber-500/15 border border-amber-400/25",
+    accent: "#4B53B8",
     buttonText: "Protect PDF Document",
     formats: ["128-bit AES", "Password", "Encrypt"],
     category: "pdf",
@@ -116,7 +116,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Decrypt password-protected PDFs and remove printing or copying restrictions right in browser memory.",
     href: "/pdf-tools?tab=unlock",
     icon: Unlock,
-    accent: "text-teal-400 bg-teal-500/15 border border-teal-400/25",
+    accent: "#0EA5E9",
     buttonText: "Unlock PDF File",
     formats: ["Decrypt", "Remove Lock", "Export"],
     category: "pdf",
@@ -127,7 +127,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Format plain text, notes, code snippets, or markdown outlines into a clean, paginated, and printable PDF document.",
     href: "/pdf-tools?tab=text",
     icon: FileText,
-    accent: "text-violet-400 bg-violet-500/15 border border-violet-400/25",
+    accent: "#2E67C8",
     buttonText: "Format Text to PDF",
     formats: ["Text → PDF", "Paginated", "Doc"],
     category: "pdf",
@@ -138,7 +138,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Convert PowerPoint PPT/PPTX slides into clean PDFs, editable DOCX files, plain text, or formatted HTML.",
     href: "/convert/documents",
     icon: FileText,
-    accent: "text-orange-400 bg-orange-500/15 border border-orange-400/25",
+    accent: "#E26A2C",
     buttonText: "Open Document Converter",
     formats: ["PPTX → PDF", "PPT → DOCX", "HTML"],
     category: "data",
@@ -149,7 +149,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Transcode audio tracks between MP3, WAV, AAC, M4A, OGG with custom bitrates (up to 320k) and sample rates.",
     href: "/convert/audio",
     icon: Music,
-    accent: "text-green-400 bg-green-500/15 border border-green-400/25",
+    accent: "#189B6E",
     buttonText: "Open Audio Converter",
     formats: ["MP3", "WAV", "AAC", "320k"],
     category: "media",
@@ -160,7 +160,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Transcode video files between MP4, WebM, MOV, and MKV client-side using native multi-threaded WebAssembly.",
     href: "/convert/video",
     icon: Video,
-    accent: "text-fuchsia-400 bg-fuchsia-500/15 border border-fuchsia-400/25",
+    accent: "#8B3DB8",
     buttonText: "Open Video Converter",
     formats: ["MP4", "WEBM", "MOV", "MKV"],
     category: "media",
@@ -169,9 +169,9 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     id: "video-to-mp3",
     title: "Video to MP3 Extractor",
     desc: "Extract high-bitrate audio tracks and vocal sound directly from video recordings and clips in seconds.",
-    href: "/convert/video",
+    href: "/convert/mp4-to-mp3",
     icon: Music,
-    accent: "text-cyan-400 bg-cyan-500/15 border border-cyan-400/25",
+    accent: "#0284C7",
     buttonText: "Extract Video to MP3",
     formats: ["MP4 → MP3", "Fast Track", "Audio"],
     category: "media",
@@ -180,9 +180,9 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     id: "video-to-gif",
     title: "Video to GIF Maker",
     desc: "Transform MP4, MOV, and WebM video recordings or clips into lightweight, looping animated GIF images.",
-    href: "/convert/video",
+    href: "/convert/mp4-to-gif",
     icon: Video,
-    accent: "text-pink-400 bg-pink-500/15 border border-pink-400/25",
+    accent: "#E11D48",
     buttonText: "Create Animated GIF",
     formats: ["Video → GIF", "Looping", "Animation"],
     category: "media",
@@ -193,7 +193,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Convert structured datasets between JSON, CSV, and XML with interactive live table preview and schema parsing.",
     href: "/convert/data",
     icon: FileCode,
-    accent: "text-yellow-400 bg-yellow-500/15 border border-yellow-400/25",
+    accent: "#1D7D44",
     buttonText: "Open Data Studio",
     formats: ["JSON ↔ CSV", "XML → JSON", "Live Table"],
     category: "data",
@@ -204,7 +204,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Package multiple files into clean ZIP bundles, or inspect and unpack archive files in browser memory.",
     href: "/tools/archive",
     icon: Archive,
-    accent: "text-indigo-400 bg-indigo-500/15 border border-indigo-400/25",
+    accent: "#E26A2C",
     buttonText: "Open Archive Studio",
     formats: ["Create ZIP", "Extract ZIP", "Unpack"],
     category: "archive",
@@ -215,7 +215,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     desc: "Review all your recent client-side conversions and re-download generated files without server storage.",
     href: "/history",
     icon: History,
-    accent: "text-zinc-300 bg-zinc-500/15 border border-zinc-400/25",
+    accent: "#181A20",
     buttonText: "View Activity History",
     formats: ["Local RAM", "Re-Download", "Zero Log"],
     category: "archive",
@@ -1294,22 +1294,22 @@ export default function ConvertHubPage() {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.4, delay: 0.05 }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-white text-xs font-bold mb-1 backdrop-blur-md shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-[#EE5448] text-xs font-bold mb-1 shadow-xs"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <Sparkles className="w-3.5 h-3.5 text-[#EE5448]" />
             <span>Targeted 1-Click Converters</span>
           </motion.div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#181A20]">
             Popular Conversions
           </h1>
-          <p className="text-xs sm:text-sm text-white/70 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto leading-relaxed">
             Direct dedicated tools for high-frequency conversions with instant presets, zero server upload, and rich settings.
           </p>
 
           {/* Filter Controls & Instant Search */}
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-4xl mx-auto">
             {/* Category Filter Pills */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {[
                 { id: "all", label: `All (${ALL_CONVERSIONS_LIST.length})` },
                 { id: "pdf", label: "PDF Suite" },
@@ -1322,10 +1322,10 @@ export default function ConvertHubPage() {
                 <button
                   key={cat.id}
                   onClick={() => setSelectedConvCategory(cat.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                     selectedConvCategory === cat.id
-                      ? "bg-white text-zinc-950 shadow-md font-extrabold"
-                      : "bg-white/10 text-white/70 hover:bg-white/15 hover:text-white border border-white/15"
+                      ? "bg-[#181A20] text-white shadow-sm"
+                      : "bg-white text-slate-700 hover:border-slate-400 border border-slate-300/80"
                   }`}
                 >
                   {cat.label}
@@ -1335,22 +1335,22 @@ export default function ConvertHubPage() {
 
             {/* Search Bar */}
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-white/50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search conversions..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/50 transition-colors backdrop-blur-md"
+                className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white border border-slate-300/80 text-xs text-[#181A20] placeholder:text-slate-400 focus:outline-none focus:border-[#EE5448] transition-colors shadow-xs"
               />
             </div>
           </div>
         </motion.div>
 
-        {/* Conversions 4-Column Grid: Exact same card styling as in the image */}
+        {/* Conversions 4-Column Grid */}
         <motion.div
           key={`${selectedConvCategory}-${searchQuery}`}
-          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5"
+          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
           variants={containerVariants}
           initial="hidden"
           animate="show"
@@ -1359,22 +1359,22 @@ export default function ConvertHubPage() {
             <motion.div key={conv.id} variants={cardVariants}>
               <Link
                 href={conv.href}
-                className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 hover:border-white/40 hover:bg-white/15 transition-all group flex flex-col justify-between space-y-2.5 shadow-xs h-full"
+                className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md transition-all duration-200 group flex flex-col justify-between space-y-2.5 h-full"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-white group-hover:text-amber-200 transition-colors truncate">
+                  <span className="text-xs sm:text-sm font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors truncate">
                     {conv.title}
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-white/80 uppercase shrink-0">
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 uppercase shrink-0">
                     {conv.category}
                   </span>
                 </div>
-                <p className="text-[11px] text-white/65 line-clamp-2 leading-snug">
+                <p className="text-xs text-slate-500 line-clamp-2 leading-snug">
                   {conv.subtitle}
                 </p>
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-white/90 group-hover:text-white">
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-600 group-hover:text-[#EE5448] transition-colors">
                   <span>Launch Tool</span>
-                  <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#EE5448] group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </Link>
             </motion.div>
@@ -1382,15 +1382,15 @@ export default function ConvertHubPage() {
         </motion.div>
 
         {filteredConversions.length === 0 && (
-          <div className="p-8 text-center bg-white/5 border border-white/15 rounded-3xl text-xs text-white/70 space-y-2">
-            <p className="font-bold text-sm text-white">No conversion tools found for &quot;{searchQuery}&quot;</p>
+          <div className="p-8 text-center bg-white border border-slate-200 rounded-2xl text-xs text-slate-500 space-y-2 shadow-xs">
+            <p className="font-bold text-sm text-[#181A20]">No conversion tools found for &quot;{searchQuery}&quot;</p>
             <p>Try searching for a format like PDF, JPG, MP4, WebP, or Clear Filter.</p>
             <button
               onClick={() => {
                 setSearchQuery("");
                 setSelectedConvCategory("all");
               }}
-              className="mt-2 px-4 py-1.5 rounded-xl bg-white/15 hover:bg-white/20 text-white font-bold text-xs transition-colors cursor-pointer"
+              className="mt-2 px-4 py-1.5 rounded-lg bg-[#EE5448] hover:bg-[#dc4438] text-white font-semibold text-xs transition-colors cursor-pointer"
             >
               Reset Filters
             </button>
@@ -1399,16 +1399,16 @@ export default function ConvertHubPage() {
       </section>
 
       {/* ── Downside Section: Dedicated Conversion Suites ── */}
-      <section className="pt-12 border-t border-white/15 space-y-8" id="conversion-suites">
+      <section className="pt-12 border-t border-slate-200/90 space-y-8" id="conversion-suites">
         <div className="text-center space-y-3 mb-6">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-white text-xs font-bold mb-1 backdrop-blur-md shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-white" />
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-[#181A20] text-xs font-bold mb-1 shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-[#EE5448]" />
             <span>Dedicated Conversion Suites</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#181A20]">
             Full-Featured Conversion Studios
           </h2>
-          <p className="text-xs sm:text-sm text-white/70 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto leading-relaxed">
             Need comprehensive settings? Launch our dedicated multi-tool suites for batch photo resizing, AI image upscaling, PDF editing, and multi-track audio transcoding.
           </p>
 
@@ -1444,33 +1444,27 @@ export default function ConvertHubPage() {
               <motion.div
                 key={tool.id}
                 variants={cardVariants}
-                whileHover={{ y: -5, transition: { type: "spring", stiffness: 320, damping: 18 } }}
-                whileTap={{ scale: 0.98 }}
-                className="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 shadow-sm flex flex-col justify-between hover:border-white/40 hover:bg-white/15 hover:shadow-xl hover:shadow-white/5 transition-all duration-300 relative overflow-hidden group"
+                className="bg-white border border-slate-200/90 rounded-xl p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] flex flex-col justify-between hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md transition-all duration-200 relative group"
               >
-                {/* Specular highlight bar */}
-                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent opacity-60 group-hover:opacity-100 transition-opacity" />
-
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <motion.div
-                      whileHover={{ scale: 1.12, rotate: 6 }}
-                      transition={{ type: "spring", stiffness: 280, damping: 14 }}
-                      className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-xs ${tool.accent}`}
+                    <div
+                      style={{ backgroundColor: tool.accent }}
+                      className="w-10 h-10 rounded-lg text-white flex items-center justify-center shrink-0"
                     >
-                      <Icon className="w-5 h-5" />
-                    </motion.div>
+                      <Icon className="w-5 h-5 text-white" strokeWidth={2} />
+                    </div>
 
                     <div className="flex flex-wrap gap-1 items-center justify-end">
                       {tool.badge && (
-                        <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-purple-500/25 border border-purple-400/40 text-purple-200">
+                        <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-[#EE5448]/10 text-[#EE5448]">
                           {tool.badge}
                         </span>
                       )}
                       {tool.formats.slice(0, 3).map((f) => (
                         <span
                           key={f}
-                          className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-white/15 border border-white/15 text-white/80"
+                          className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600"
                         >
                           {f}
                         </span>
@@ -1479,28 +1473,22 @@ export default function ConvertHubPage() {
                   </div>
 
                   <div>
-                    <h3 className="text-base font-bold text-white group-hover:text-white transition-colors">
+                    <h3 className="text-base font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors">
                       {tool.title}
                     </h3>
-                    <p className="text-xs text-white/65 mt-1.5 leading-relaxed line-clamp-3">
+                    <p className="text-xs text-slate-500 mt-1.5 leading-relaxed line-clamp-3">
                       {tool.desc}
                     </p>
                   </div>
                 </div>
 
-                <div className="pt-6 mt-4 border-t border-white/15">
+                <div className="pt-5 mt-4 border-t border-slate-100">
                   <Link
                     href={tool.href}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white/15 hover:bg-primary hover:text-primary-foreground text-white rounded-xl text-xs font-bold transition-all group/btn shadow-xs cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#EE5448] hover:bg-[#dc4438] text-white rounded-lg text-xs font-semibold transition-all group/btn shadow-xs cursor-pointer"
                   >
                     <span>{tool.buttonText}</span>
-                    <motion.span
-                      className="inline-flex"
-                      whileHover={{ x: 4 }}
-                      transition={{ type: "spring", stiffness: 400 }}
-                    >
-                      <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
-                    </motion.span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
                   </Link>
                 </div>
               </motion.div>

@@ -66,7 +66,9 @@ export default function VideoConverterPage() {
     }
 
     const ffmpeg = await loadFfmpeg();
-    const url = await convertFile(ffmpeg, file, toFormat, onProgress);
+    const url = await convertFile(ffmpeg, file, toFormat, onProgress, {
+      preset: preset as any,
+    });
     return { url };
   };
 

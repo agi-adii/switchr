@@ -1,156 +1,249 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, type Variants } from "framer-motion";
 import {
-  UploadCloud,
-  FileImage,
-  FileText,
-  Music,
-  Video,
-  FileCode,
-  Archive,
-  Minimize2,
-  Layers,
-  ArrowRight,
-  Sparkles,
-  ArrowUpRight,
+  Upload,
   ShieldCheck,
   Zap,
-  Lock,
-  Globe,
+  WifiOff,
+  Search,
+  X,
+  ArrowRight,
+  Sparkles,
+  Layers,
+  Minimize2,
+  Video,
+  FileSpreadsheet,
+  Archive,
   CheckCircle2,
-  Upload,
+  FileCode,
   Settings2,
   Download,
-  RefreshCw,
-  Cpu,
-  SlidersHorizontal,
-  Maximize2,
+  History,
+  Lock,
 } from "lucide-react";
-import Image from "next/image";
-import { getFileExtension, getFormatMetadata } from "@/lib/registry";
 import { toast } from "sonner";
+import {
+  formatFileSize,
+  getFileExtension,
+  getFormatMetadata,
+} from "@/lib/registry";
+import {
+  TOOLS_CATALOG,
+  TOOL_CATEGORIES,
+  type ToolCategoryId,
+} from "@/lib/tools-catalog";
 
-import { FormatTransformationShowcase } from "@/components/format-transformation-showcase";
-import { PrivacyArchitectureGraphic } from "@/components/privacy-architecture-graphic";
+const SUPPORTED_FORMAT_PILLS: Array<{ ext: string; href: string }> = [
+  { ext: "PDF", href: "/pdf-tools" },
+  { ext: "DOCX", href: "/convert/docx-to-pdf" },
+  { ext: "PPTX", href: "/convert/pptx-to-pdf" },
+  { ext: "PPT", href: "/convert/ppt-to-pdf" },
+  { ext: "TXT", href: "/pdf-tools?tab=text" },
+  { ext: "HTML", href: "/convert/documents?from=html&to=pdf" },
+  { ext: "JPG", href: "/convert/jpg-to-pdf" },
+  { ext: "PNG", href: "/convert/png-to-webp" },
+  { ext: "WEBP", href: "/convert/webp-to-png" },
+  { ext: "AVIF", href: "/convert/avif-to-png" },
+  { ext: "HEIC", href: "/convert/heic-to-jpg" },
+  { ext: "SVG", href: "/convert/svg-to-png" },
+  { ext: "GIF", href: "/convert/gif-to-mp4" },
+  { ext: "BMP", href: "/convert/images?from=bmp&to=png" },
+  { ext: "MP4", href: "/convert/mp4-to-webm" },
+  { ext: "WEBM", href: "/convert/video?from=webm&to=mp4" },
+  { ext: "MOV", href: "/convert/mov-to-mp4" },
+  { ext: "MKV", href: "/convert/video?from=mkv&to=mp4" },
+  { ext: "AVI", href: "/convert/video?from=avi&to=mp4" },
+  { ext: "MP3", href: "/convert/mp3-to-wav" },
+  { ext: "WAV", href: "/convert/wav-to-mp3" },
+  { ext: "FLAC", href: "/convert/audio?from=flac&to=mp3" },
+  { ext: "AAC", href: "/convert/audio?from=aac&to=mp3" },
+  { ext: "OGG", href: "/convert/audio?from=ogg&to=mp3" },
+  { ext: "M4A", href: "/convert/audio?from=m4a&to=mp3" },
+  { ext: "JSON", href: "/convert/json-to-csv" },
+  { ext: "CSV", href: "/convert/csv-to-json" },
+  { ext: "XML", href: "/convert/data?from=xml&to=json" },
+  { ext: "ZIP", href: "/tools/archive" },
+];
 
-const smoothEase = [0.16, 1, 0.3, 1] as const;
-
-const containerVariants: Variants = {
-  hidden: {},
-  show: {
-    transition: {
-      staggerChildren: 0.06,
-      delayChildren: 0.15,
-    },
+const FLAGSHIP_STUDIOS = [
+  {
+    id: "studio-ai-enhancer",
+    badge: "AI Neural Engine",
+    title: "AI Photo Enhancer & 4K Upscaler",
+    desc: "Restore clarity with in-browser Real-ESRGAN 2x/4x super-resolution, AI Auto-Calibrate, 14 precision tone/color sliders, live RGB histogram, and interactive split comparison.",
+    chips: ["Real-ESRGAN 4K", "14 Tone Sliders", "Live Histogram", "HEIC Ready"],
+    color: "#8B3DB8",
+    icon: Sparkles,
+    primaryHref: "/tools/enhance",
+    primaryLabel: "Launch AI Enhancer",
   },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.45, ease: smoothEase },
+  {
+    id: "studio-pdf-suite",
+    badge: "5-in-1 PDF Workspace",
+    title: "Complete PDF Management & Security Suite",
+    desc: "Compile multi-image and iPhone HEIC scans into A4 PDFs, extract 300 DPI PNG/JPG/WebP pages as a batch ZIP, encrypt with AES-128 passwords, unlock restricted PDFs, and format text to PDF.",
+    chips: ["Merge & Split", "300 DPI Extract", "AES-128 Lock", "Unlock PDF"],
+    color: "#EE5D4E",
+    icon: Layers,
+    primaryHref: "/pdf-tools",
+    primaryLabel: "Open PDF Suite",
   },
-};
+  {
+    id: "studio-compressor",
+    badge: "Up to 80% Smaller",
+    title: "Smart Adaptive File Compressor",
+    desc: "Shrink heavy PDFs and high-resolution JPG, PNG, and WebP photos to meet strict portal or email attachment limits with calibrated quality sliders and exact byte-savings metrics.",
+    chips: ["PDF Compaction", "Photo Quantization", "Quality Slider", "Live Metrics"],
+    color: "#189B6E",
+    icon: Minimize2,
+    primaryHref: "/compress",
+    primaryLabel: "Open Compressor",
+  },
+  {
+    id: "studio-media-ffmpeg",
+    badge: "FFmpeg WebAssembly",
+    title: "Video, GIF & Studio Audio Transcoder",
+    desc: "Transcode MP4, WebM, QuickTime MOV, MKV, and AVI clips, create adaptive-palette looping GIFs, or convert MP3, WAV, FLAC, AAC, OGG, and M4A tracks up to 320 kbps.",
+    chips: ["MP4 / WebM / MOV", "Video to GIF", "320 kbps Audio", "Extract MP3"],
+    color: "#E11D48",
+    icon: Video,
+    primaryHref: "/convert/video",
+    primaryLabel: "Open Media Studio",
+    secondaryHref: "/convert/audio",
+    secondaryLabel: "Audio Studio",
+  },
+  {
+    id: "studio-data",
+    badge: "RFC-4180 & Live Preview",
+    title: "JSON, CSV & XML Data Studio",
+    desc: "Transform nested JSON arrays, Excel CSV spreadsheets, and XML hierarchies side-by-side with automatic header detection and an interactive live table preview.",
+    chips: ["JSON ↔ CSV", "JSON ↔ XML", "Live Table", "Zero Data Leaks"],
+    color: "#1D7D44",
+    icon: FileSpreadsheet,
+    primaryHref: "/convert/data",
+    primaryLabel: "Open Data Studio",
+  },
+  {
+    id: "studio-archive-workspace",
+    badge: "ZIP + Local History + PWA",
+    title: "ZIP Archive Studio & Offline Workspace",
+    desc: "Create standard Deflate ZIP bundles or inspect and unpack .zip contents without WinRAR, re-download recent local conversions, and work completely offline via PWA caching.",
+    chips: ["Create & Extract ZIP", "Local History", "Offline PWA", "Zero Tracking"],
+    color: "#4B53B8",
+    icon: Archive,
+    primaryHref: "/tools/archive",
+    primaryLabel: "Open ZIP Studio",
+    secondaryHref: "/history",
+    secondaryLabel: "View History",
+  },
+];
 
-const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  show: (delay = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.5, delay, ease: smoothEase },
-  }),
-};
+function getDefaultStudioHref(ext: string, category?: string): string {
+  switch (category) {
+    case "image":
+      return "/convert/images";
+    case "document":
+      return ext === "pdf" ? "/pdf-tools" : "/convert/documents";
+    case "audio":
+      return "/convert/audio";
+    case "video":
+      return "/convert/video";
+    case "data":
+      return "/convert/data";
+    case "archive":
+      return "/tools/archive";
+    default:
+      if (ext === "pdf") return "/pdf-tools";
+      if (ext === "zip") return "/tools/archive?tab=extract";
+      return "/convert";
+  }
+}
 
-function getRouteForExtension(ext: string): string {
-  const lower = ext.toLowerCase();
-  const directPairs: Record<string, string> = {
-    webp: "/convert/webp-to-png",
-    heic: "/convert/heic-to-jpg",
-    png: "/convert/png-to-jpg",
-    jpg: "/convert/jpg-to-pdf",
-    jpeg: "/convert/jpg-to-pdf",
-    mp4: "/convert/mp4-to-webm",
-    mov: "/convert/mov-to-mp4",
-    mp3: "/convert/mp4-to-mp3",
-    wav: "/convert/wav-to-mp3",
-    json: "/convert/json-to-csv",
-    csv: "/convert/csv-to-json",
-    pdf: "/convert/merge-pdf",
-    pptx: "/convert/pptx-to-pdf",
-    ppt: "/convert/ppt-to-pdf",
-    docx: "/convert/docx-to-pdf",
-    gif: "/convert/video-to-gif",
-  };
-
-  if (directPairs[lower]) {
-    return directPairs[lower];
+function getSmartActionHref(ext: string, actionId: string, toFormat: string): string {
+  if (actionId === "protect-pdf") return "/pdf-tools?tab=protect";
+  if (actionId === "unlock-pdf") return "/pdf-tools?tab=unlock";
+  if (actionId === "compress") return ext === "pdf" ? "/compress?tab=pdf" : "/compress?tab=image";
+  if (ext === "pdf" && (toFormat === "png" || toFormat === "jpg" || toFormat === "webp")) {
+    return "/pdf-tools?tab=pdfToImage";
   }
-
-  if (["avif", "svg", "ico", "bmp", "tiff"].includes(lower)) {
-    return "/convert/images";
+  const meta = getFormatMetadata(ext);
+  switch (meta?.category) {
+    case "image":
+      return `/convert/images?from=${ext}&to=${toFormat}`;
+    case "document":
+      return `/convert/documents?from=${ext}&to=${toFormat}`;
+    case "audio":
+      return `/convert/audio?from=${ext}&to=${toFormat}`;
+    case "video":
+      return `/convert/video?from=${ext}&to=${toFormat}`;
+    case "data":
+      return `/convert/data?from=${ext}&to=${toFormat}`;
+    default:
+      return "/convert";
   }
-  if (["doc", "txt", "html", "rtf", "md", "xlsx"].includes(lower)) {
-    return "/convert/documents";
-  }
-  if (["aac", "flac", "ogg", "m4a"].includes(lower)) {
-    return "/convert/audio";
-  }
-  if (["webm", "mkv", "avi"].includes(lower)) {
-    return "/convert/video";
-  }
-  if (["xml", "yaml", "toml"].includes(lower)) {
-    return "/convert/data";
-  }
-  if (["zip", "7z", "tar"].includes(lower)) {
-    return "/tools/archive";
-  }
-  return "/convert";
 }
 
 export default function HomePage() {
   const router = useRouter();
+  const [activeCategory, setActiveCategory] = useState<ToolCategoryId>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [detectedFile, setDetectedFile] = useState<{
+    name: string;
+    size: number;
+    ext: string;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dropzoneRef = useRef<HTMLDivElement>(null);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<ToolCategoryId, number> = {
+      all: TOOLS_CATALOG.length,
+      organize: 0,
+      optimize: 0,
+      convert: 0,
+      security: 0,
+      image: 0,
+      document: 0,
+      video: 0,
+      audio: 0,
+      data: 0,
+      archive: 0,
+    };
+    for (const tool of TOOLS_CATALOG) {
+      for (const cat of tool.categories) {
+        counts[cat] += 1;
+      }
+    }
+    return counts;
+  }, []);
+
+  const visibleTools = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return TOOLS_CATALOG.filter((tool) => {
+      const matchesCat =
+        activeCategory === "all" || tool.categories.includes(activeCategory);
+      if (!matchesCat) return false;
+      if (!q) return true;
+      return (
+        tool.title.toLowerCase().includes(q) ||
+        tool.desc.toLowerCase().includes(q) ||
+        tool.categories.some((c) => c.toLowerCase().includes(q))
+      );
+    });
+  }, [activeCategory, searchQuery]);
 
   const handleFile = (file: File) => {
     const ext = getFileExtension(file.name);
     const meta = getFormatMetadata(ext);
 
-    toast.success(`Detected ${meta?.name || ext.toUpperCase()} file`);
+    setDetectedFile({ name: file.name, size: file.size, ext });
+    toast.success(`Detected ${meta?.name || (ext ? ext.toUpperCase() : "file")} (${formatFileSize(file.size)})`);
 
-    switch (meta?.category) {
-      case "image":
-        router.push("/convert/images");
-        break;
-      case "document":
-        router.push("/convert/documents");
-        break;
-      case "audio":
-        router.push("/convert/audio");
-        break;
-      case "video":
-        router.push("/convert/video");
-        break;
-      case "data":
-        router.push("/convert/data");
-        break;
-      case "archive":
-        router.push("/tools/archive");
-        break;
-      default:
-        if (ext === "pdf") {
-          router.push("/pdf-tools");
-        } else {
-          router.push("/convert");
-        }
-        break;
+    if (!meta?.smartActions || meta.smartActions.length === 0) {
+      router.push(getDefaultStudioHref(ext, meta?.category));
     }
   };
 
@@ -162,224 +255,158 @@ export default function HomePage() {
     }
   };
 
-  const triggerUpload = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    }
-  };
-
-  const CONVERT_CATEGORIES = [
-    { title: "Images", desc: "JPG, PNG, WEBP, AVIF", href: "/convert/images", icon: FileImage, color: "text-blue-500 bg-blue-500/10", border: "border-blue-500/20" },
-    { title: "Documents", desc: "PPT, DOCX, TXT, HTML", href: "/convert/documents", icon: FileText, color: "text-amber-500 bg-amber-500/10", border: "border-amber-500/20" },
-    { title: "PDF Suite", desc: "PDF to Image, Merge & Text", href: "/pdf-tools", icon: FileText, color: "text-red-500 bg-red-500/10", border: "border-red-500/20" },
-    { title: "Audio", desc: "MP3, WAV, AAC, FLAC", href: "/convert/audio", icon: Music, color: "text-emerald-500 bg-emerald-500/10", border: "border-emerald-500/20" },
-    { title: "Video", desc: "MP4, WebM, MOV, GIF", href: "/convert/video", icon: Video, color: "text-violet-500 bg-violet-500/10", border: "border-violet-500/20" },
-    { title: "Data", desc: "JSON, CSV, XML, Tables", href: "/convert/data", icon: FileCode, color: "text-cyan-500 bg-cyan-500/10", border: "border-cyan-500/20" },
-    { title: "Archives", desc: "Create & Extract ZIP", href: "/tools/archive", icon: Archive, color: "text-indigo-500 bg-indigo-500/10", border: "border-indigo-500/20" },
-  ];
-
-  const QUICK_SHORTCUTS = [
-    { label: "Photos & Images", href: "/convert/images", icon: FileImage, color: "text-blue-400 bg-blue-500/10" },
-    { label: "AI Photo Enhancer", href: "/tools/enhance", icon: Sparkles, color: "text-purple-400 bg-purple-500/10", isNew: true },
-    { label: "PDF Tools", href: "/pdf-tools", icon: FileText, color: "text-red-400 bg-red-500/10" },
-    { label: "Documents", href: "/convert/documents", icon: FileText, color: "text-amber-400 bg-amber-500/10" },
-    { label: "Audio & Music", href: "/convert/audio", icon: Music, color: "text-emerald-400 bg-emerald-500/10" },
-    { label: "Video Clips", href: "/convert/video", icon: Video, color: "text-violet-400 bg-violet-500/10" },
-    { label: "File Compressor", href: "/compress", icon: Minimize2, color: "text-teal-400 bg-teal-500/10" },
-    { label: "ZIP Archives", href: "/tools/archive", icon: Archive, color: "text-indigo-400 bg-indigo-500/10" },
-  ];
-
-  const FEATURED_TOOLS = [
-    { title: "AI Photo Enhancer", desc: "Calibrate exposure, shadows & upscale to 4K", href: "/tools/enhance", icon: Sparkles, color: "text-purple-400 bg-purple-500/10", badge: "NEW" },
-    { title: "PDF to Image", desc: "Extract crisp PNG, JPG or WebP pages", href: "/pdf-tools?tab=pdf-to-image", icon: FileImage, color: "text-blue-400 bg-blue-500/10", badge: "HOT" },
-    { title: "File Compressor", desc: "Shrink photos, PDFs and media with smart adaptive compression", href: "/compress", icon: Minimize2, color: "text-emerald-400 bg-emerald-500/10" },
-    { title: "Merge PDF", desc: "Combine multiple PDF documents seamlessly", href: "/pdf-tools", icon: Layers, color: "text-red-400 bg-red-500/10" },
-    { title: "Image Converter", desc: "Convert WebP, AVIF, PNG, JPG, SVG", href: "/convert/images", icon: Maximize2, color: "text-cyan-400 bg-cyan-500/10" },
-    { title: "Video to MP3", desc: "Extract high-bitrate audio from video clips", href: "/convert/video", icon: Music, color: "text-violet-400 bg-violet-500/10" },
-    { title: "ZIP Studio", desc: "Create and inspect ZIP bundles in browser", href: "/tools/archive", icon: Archive, color: "text-indigo-400 bg-indigo-500/10" },
-    { title: "JSON / CSV Data", desc: "Convert datasets with live preview tables", href: "/convert/data", icon: FileCode, color: "text-amber-400 bg-amber-500/10" },
-  ];
-
-  const MARQUEE_TAGS = [
-    "WEBP", "AVIF", "PNG", "JPG", "PDF", "DOCX", "MP3", "WAV",
-    "MP4", "WebM", "CSV", "JSON", "XML", "ZIP", "GIF", "SVG",
-    "MOV", "AAC", "FLAC", "OGG", "HEIC", "ICO", "BMP", "TIFF",
-    "XLSX", "HTML", "TXT", "7Z"
-  ];
+  const detectedMeta = detectedFile ? getFormatMetadata(detectedFile.ext) : undefined;
 
   return (
-    <div className="homepage-shell w-full max-w-6xl mx-auto py-8 md:py-14 px-4 sm:px-6 space-y-16 md:space-y-24 overflow-hidden">
-      
-      {/* ── 1. Hero Section ── */}
-      <section className="relative flex flex-col items-center justify-center text-center py-6 md:py-12 min-h-[460px]">
-        {/* Ambient background glow centered */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[340px] bg-primary/20 rounded-full blur-3xl pointer-events-none -z-10" />
-
-        <div className="relative z-10 max-w-3xl flex flex-col items-center text-center">
-          <motion.div
-            initial={{ opacity: 0, y: -12, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.5, ease: smoothEase }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary text-[11px] font-extrabold tracking-wide mb-5 border border-primary/20 shadow-sm"
-          >
-            <motion.span
-              animate={{ rotate: [0, 15, -15, 0] }}
-              transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 2.5 }}
-              className="inline-flex"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
-            </motion.span>
-            <span>Next-Generation Private File Utility</span>
-          </motion.div>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.08, ease: smoothEase }}
-            className="text-4xl sm:text-5xl xl:text-6xl font-black tracking-[-0.05em] leading-[1.05] text-foreground text-center"
-          >
-            Transform files, <br />
-            <span className="bg-gradient-to-r from-pink-500 via-fuchsia-400 to-purple-500 bg-clip-text text-transparent">
-              100% in your browser.
-            </span>
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.16, ease: smoothEase }}
-            className="mt-5 text-sm sm:text-base leading-7 text-muted-foreground max-w-2xl text-center mx-auto"
-          >
-            Switchr converts, compresses, and enhances your files with near-instant WebAssembly speed. Zero server uploads, zero quotas, and total confidentiality.
-          </motion.p>
-
-          {/* Primary Action Buttons */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.24, ease: smoothEase }}
-            className="mt-7 flex flex-wrap items-center justify-center gap-3"
-          >
-            <Link
-              href="/convert"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 hover:bg-primary/90 hover:shadow-primary/35 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Start converting</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Link>
-
-            <Link
-              href="/tools/enhance"
-              className="inline-flex items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-3.5 text-sm font-bold text-purple-300 hover:bg-purple-500/20 hover:border-purple-500/50 hover:-translate-y-0.5 active:translate-y-0 transition-all shadow-sm group"
-            >
-              <Sparkles className="w-4 h-4 text-purple-400 group-hover:rotate-12 transition-transform" />
-              <span>AI Photo Enhancer</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/30 text-purple-200 font-extrabold">NEW</span>
-            </Link>
-
-            <Link
-              href="/tools"
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-card/70 px-4 py-3.5 text-sm font-bold text-foreground hover:border-primary/40 hover:bg-muted/60 hover:-translate-y-0.5 active:translate-y-0 transition-all"
-            >
-              <span>Explore All Tools</span>
-            </Link>
-          </motion.div>
-
-          {/* Trust Indicators */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.32, ease: smoothEase }}
-            className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs font-semibold text-muted-foreground"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              100% Private (0 Server Bytes)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-amber-500" />
-              No Account Required
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Globe className="w-4 h-4 text-sky-500" />
-              Works Offline
-            </span>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ── 2. Interactive Scrolling Format Marquee ── */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.35, ease: smoothEase }}
-        className="space-y-3 -mt-6 mb-2"
-      >
-        <div className="flex items-center justify-center gap-2">
-          <p className="text-center text-[11px] font-extrabold uppercase tracking-widest text-muted-foreground">
-            25+ popular formats supported — Click any format to start
+    <div className="mx-auto max-w-7xl px-4 pt-12 pb-20 sm:px-6 lg:px-8 space-y-16">
+      {/* ── 1. Hero Section + Instant Search + Category Filter Pills ── */}
+      <div>
+        <div className="mx-auto max-w-4xl text-center">
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#181A20] sm:text-4xl lg:text-[42px] lg:leading-tight">
+            Every tool you need to convert and edit files
+          </h1>
+          <p className="mt-3.5 text-base text-slate-600 sm:text-lg max-w-2xl mx-auto">
+            Merge, split, compress, enhance, and convert PDFs, images, video, audio, documents, data, and ZIP archives—100% free and private in your browser.
           </p>
-        </div>
-        <div className="marquee-container relative overflow-hidden">
-          <div className="marquee-track">
-            {[...MARQUEE_TAGS, ...MARQUEE_TAGS].map((tag, i) => {
-              const route = getRouteForExtension(tag);
+
+          {/* Instant Tool Search Bar */}
+          <div className="mt-6 mx-auto max-w-md relative">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search all ${TOOLS_CATALOG.length} tools & formats (e.g. HEIC, Merge PDF, MP3, JSON)...`}
+              aria-label="Search tools on homepage"
+              className="w-full rounded-full border border-slate-300/90 bg-white py-2.5 pl-10 pr-9 text-sm text-[#181A20] placeholder:text-slate-400 shadow-xs focus:border-[#EE5448] focus:outline-none focus:ring-2 focus:ring-[#EE5448]/15 transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-[#181A20] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Category Filter Pills */}
+          <div
+            id="filterBar"
+            role="tablist"
+            aria-label="Filter tools by category"
+            className="mt-6 flex flex-wrap items-center justify-center gap-2"
+          >
+            {TOOL_CATEGORIES.map((category) => {
+              const isSelected = activeCategory === category.id;
               return (
-                <Link
-                  key={`${tag}-${i}`}
-                  href={route}
-                  className="inline-flex items-center px-3.5 py-1.5 rounded-full text-[11px] font-bold border border-border/70 bg-card/80 text-muted-foreground whitespace-nowrap backdrop-blur-sm hover:border-primary/50 hover:text-primary hover:bg-muted/70 transition-all cursor-pointer shadow-sm active:scale-95"
-                  title={`Convert .${tag} files`}
+                <button
+                  key={category.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveCategory(category.id)}
+                  data-cat={category.id}
+                  className={
+                    isSelected
+                      ? "filter-pill rounded-full bg-[#181A20] px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-xs transition cursor-pointer"
+                      : "filter-pill rounded-full border border-slate-300/80 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:border-slate-400 transition cursor-pointer"
+                  }
                 >
-                  .{tag}
-                </Link>
+                  {category.label}{" "}
+                  <span
+                    className={
+                      isSelected
+                        ? "ml-1 text-[11px] text-white/75"
+                        : "ml-1 text-[11px] text-slate-400"
+                    }
+                  >
+                    ({categoryCounts[category.id]})
+                  </span>
+                </button>
               );
             })}
           </div>
         </div>
-      </motion.div>
 
-      {/* ── 3. Interactive Stats Bar ── */}
-      <motion.div
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-40px" }}
-        variants={containerVariants}
-        className="grid grid-cols-2 sm:grid-cols-4 gap-3.5"
-      >
-        {([
-          { label: "File Formats",  value: "25+",   href: "/convert", desc: "Images, video, audio & docs", icon: FileCode,     color: "text-violet-500", bg: "bg-violet-500/10", border: "hover:border-violet-500/40" },
-          { label: "Offline Tools", value: "Full Suite", href: "/tools", desc: "Enhance, compress & merge", icon: Settings2,  color: "text-blue-500",   bg: "bg-blue-500/10",   border: "hover:border-blue-500/40"   },
-          { label: "Always Free",   value: "100%", href: "/about",   desc: "No caps, paywalls or quotas",  icon: CheckCircle2, color: "text-emerald-500",bg: "bg-emerald-500/10",border: "hover:border-emerald-500/40"},
-          { label: "Zero Tracking", value: "0%",   href: "/about",   desc: "Files stay on your machine",   icon: ShieldCheck,  color: "text-amber-500",  bg: "bg-amber-500/10",  border: "hover:border-amber-500/40"  },
-        ] as const).map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <motion.div
-              key={stat.label}
-              variants={itemVariants}
-              whileHover={{ y: -4, transition: { type: "spring", stiffness: 400 } }}
+        {/* ── 2. Complete 5-Column Tool Cards Grid (All 104 Site Features) ── */}
+        {visibleTools.length > 0 ? (
+          <section
+            id="tools"
+            aria-label="Available file conversion and editing tools"
+            className="mt-9 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+          >
+            {visibleTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <Link
+                  key={tool.id}
+                  href={tool.href}
+                  className="group flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                >
+                  <div className="flex items-center justify-between">
+                    <div
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-white shrink-0"
+                      style={{ backgroundColor: tool.color }}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    {tool.badge && (
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
+                        {tool.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="mt-4 text-[15px] font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors">
+                    {tool.title}
+                  </h2>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600 line-clamp-2">
+                    {tool.desc}
+                  </p>
+                </Link>
+              );
+            })}
+          </section>
+        ) : (
+          <div className="mt-9 rounded-xl border border-slate-200/90 bg-white p-10 text-center shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <p className="text-base font-bold text-[#181A20]">
+              No tools matched &ldquo;{searchQuery}&rdquo;
+            </p>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+              Try searching for PDF, HEIC, WebP, MP4, MP3, DOCX, PPTX, JSON, CSV, or ZIP.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setActiveCategory("all");
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#EE5448] px-4 py-2 text-xs font-semibold text-white hover:bg-[#dc4438] transition cursor-pointer"
             >
-              <Link
-                href={stat.href}
-                className={`stat-card relative flex flex-col items-center justify-center p-5 rounded-2xl border border-white/15 bg-white/[0.06] hover:bg-white/[0.1] backdrop-blur-xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] text-center overflow-hidden gap-1 transition-all ${stat.border} hover:shadow-[0_12px_36px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.22)] block group`}
-              >
-                <div className="glass-specular" />
-                <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-1 group-hover:scale-110 transition-transform`}>
-                  <Icon className={`w-5 h-5 ${stat.color}`} />
-                </div>
-                <span className="text-2xl font-black tracking-tight text-foreground">{stat.value}</span>
-                <span className="text-xs font-bold text-foreground">{stat.label}</span>
-                <span className="text-[10px] text-muted-foreground">{stat.desc}</span>
-              </Link>
-            </motion.div>
-          );
-        })}
-      </motion.div>
+              Reset Filter &amp; Show All {TOOLS_CATALOG.length} Tools
+            </button>
+          </div>
+        )}
+      </div>
 
-      {/* ── 3. Quick Launch Shortcut Bar ── */}
-      <div ref={dropzoneRef} className="space-y-4">
+      {/* ── 3. Smart File Auto-Detector & Instant Action Bar ── */}
+      <section
+        aria-label="Smart file detector dropzone"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className={`rounded-xl border bg-white p-6 sm:p-7 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all ${
+          isDragging
+            ? "border-[#EE5448] ring-4 ring-[#EE5448]/10"
+            : "border-slate-200/90"
+        }`}
+      >
         <input
           ref={fileInputRef}
           type="file"
@@ -391,577 +418,345 @@ export default function HomePage() {
           className="hidden"
         />
 
-        {/* Quick Launch Shortcut Bar */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          {QUICK_SHORTCUTS.map((shortcut) => {
-            const Icon = shortcut.icon;
-            return (
-              <Link
-                key={shortcut.label}
-                href={shortcut.href}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border/70 bg-card/70 hover:bg-muted/70 hover:border-primary/40 text-xs font-bold text-foreground transition-all hover:scale-105 active:scale-95 shadow-sm"
-              >
-                <div className={`w-5 h-5 rounded-md flex items-center justify-center ${shortcut.color}`}>
-                  <Icon className="w-3.5 h-3.5" />
-                </div>
-                <span>{shortcut.label}</span>
-                {shortcut.isNew && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-400 text-[9px] font-black uppercase">
-                    NEW
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── 4. Flagship Tools Bento Grid ── */}
-      <motion.div
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-60px" }}
-        variants={containerVariants}
-        className="space-y-6"
-      >
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3 border-b border-border/70 pb-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-widest text-primary">Powerful Utilities</p>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Flagship Superpowers</h2>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EE5448]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#EE5448] mb-2">
+              <Zap className="h-3 w-3" />
+              Smart Format Auto-Detection
+            </div>
+            <h2 className="text-lg font-bold text-[#181A20]">
+              Not sure which tool to pick? Drop any file here
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-slate-600 max-w-2xl">
+              SwitchRX inspects your file extension locally and recommends the fastest conversion, compression, or security actions—with zero server uploads.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-[#189B6E]" />
+                Zero Server Uploads
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="h-4 w-4 text-[#E6A825]" />
+                WebAssembly &amp; WebGPU Accelerated
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <WifiOff className="h-4 w-4 text-[#2E67C8]" />
+                Offline PWA Ready
+              </span>
+            </div>
           </div>
-          <Link
-            href="/tools"
-            className="text-xs font-bold text-primary hover:underline flex items-center gap-1 group"
-          >
-            <span>View all tools</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-          </Link>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#EE5448] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#dc4438] transition-colors cursor-pointer"
+            >
+              <Upload className="h-4 w-4" />
+              <span>Select Any File</span>
+            </button>
+            <Link
+              href="/history"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-[#181A20] hover:bg-slate-100 transition-colors"
+            >
+              <History className="h-4 w-4 text-slate-600" />
+              <span>History</span>
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          
-          {/* Bento Card 1: AI Photo Enhancer (Featured Span 2 on large) */}
-          <motion.div
-            variants={itemVariants}
-            className="lg:col-span-2 relative rounded-3xl border border-purple-500/30 bg-gradient-to-br from-purple-950/20 via-card to-card p-6 sm:p-7 flex flex-col justify-between overflow-hidden group shadow-xl hover:border-purple-500/50 transition-all"
-          >
-            <div className="absolute top-0 right-0 w-80 h-80 bg-purple-500/10 rounded-full blur-3xl pointer-events-none -z-10 group-hover:bg-purple-500/20 transition-all duration-700" />
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-extrabold">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Flagship AI Feature</span>
-                </div>
-                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  Client-Side Engine
+        {/* Instant Recommended Actions when a file is dropped */}
+        {detectedFile && (
+          <div className="mt-5 pt-5 border-t border-slate-200/90 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-semibold text-[#181A20]">
+                Detected:{" "}
+                <span className="font-bold text-[#EE5448]">{detectedFile.name}</span>{" "}
+                <span className="text-slate-500 font-mono text-xs">
+                  ({detectedMeta?.name || detectedFile.ext.toUpperCase()} •{" "}
+                  {formatFileSize(detectedFile.size)})
                 </span>
               </div>
-
-              <div>
-                <h3 className="text-xl sm:text-2xl font-black text-foreground">
-                  AI Photo Enhancer & Super-Resolution
-                </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-2 leading-relaxed max-w-xl">
-                  Accurately calibrate exposure, highlights, shadows, vibrance, and white balance with 14 tone sliders, real-time live RGB histogram, and 2x/4x upscale clarity.
-                </p>
-              </div>
-
-              {/* Feature Chips */}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/70 border border-border/80 text-[11px] font-semibold text-foreground">
-                  <SlidersHorizontal className="w-3 h-3 text-purple-400" />
-                  14 Tone Controls
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/70 border border-border/80 text-[11px] font-semibold text-foreground">
-                  <Maximize2 className="w-3 h-3 text-purple-400" />
-                  2x & 4x Super-Res
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/70 border border-border/80 text-[11px] font-semibold text-foreground">
-                  <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                  Zero Server Upload
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setDetectedFile(null)}
+                className="text-xs font-medium text-slate-500 hover:text-[#181A20] cursor-pointer"
+              >
+                Dismiss
+              </button>
             </div>
 
-            <div className="mt-6 pt-5 border-t border-purple-500/20 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs text-muted-foreground">Try it on JPG, PNG, or WebP photos</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {detectedMeta?.smartActions?.map((act) => (
+                <Link
+                  key={act.id}
+                  href={getSmartActionHref(detectedFile.ext, act.id, act.toFormat)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#181A20] hover:border-[#EE5448] hover:bg-white hover:text-[#EE5448] transition-all"
+                >
+                  <span>{act.label}</span>
+                  {act.badge && (
+                    <span className="rounded bg-[#EE5448]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#EE5448]">
+                      {act.badge}
+                    </span>
+                  )}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              ))}
+
+              {detectedMeta?.category === "image" && (
+                <Link
+                  href="/tools/enhance"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B3DB8] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>AI Enhance &amp; 4K Upscale</span>
+                </Link>
+              )}
+
               <Link
-                href="/tools/enhance"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-lg shadow-purple-600/25 hover:shadow-purple-600/40 transition-all hover:-translate-y-0.5"
+                href={getDefaultStudioHref(detectedFile.ext, detectedMeta?.category)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#181A20] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
               >
-                <span>Launch Enhancer</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <span>Open Full Studio</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-          </motion.div>
+          </div>
+        )}
+      </section>
 
-          {/* Bento Card 2: PDF Management Suite */}
-          <motion.div
-            variants={itemVariants}
-            className="relative rounded-3xl border border-red-500/25 bg-gradient-to-br from-red-950/15 via-card to-card p-6 flex flex-col justify-between overflow-hidden group shadow-lg hover:border-red-500/40 transition-all"
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center border border-red-500/20">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-500/10 text-red-400 border border-red-500/20">
-                  Vector Engine
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-black text-foreground">PDF Suite & Extraction</h3>
-                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
-                  Extract high-res PNG/JPG images from multi-page PDFs, compile photos to PDF, and merge documents.
-                </p>
-              </div>
-
-              <div className="space-y-1.5 pt-1 text-xs text-foreground/90 font-medium">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-red-400" />
-                  <span>PDF to Images (ZIP package)</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-red-400" />
-                  <span>Combine & Merge PDF pages</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-border/70 flex items-center justify-between">
-              <Link
-                href="/pdf-tools?tab=pdf-to-image"
-                className="text-xs font-bold text-red-400 hover:underline"
-              >
-                PDF to Image
-              </Link>
-              <Link
-                href="/pdf-tools"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card border border-border hover:border-red-400/50 text-xs font-bold text-foreground transition-all hover:bg-muted"
-              >
-                <span>Open Suite</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </motion.div>
-
-          {/* Bento Card 3: File Compressor */}
-          <motion.div
-            variants={itemVariants}
-            className="relative rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/15 via-card to-card p-6 flex flex-col justify-between overflow-hidden group shadow-lg hover:border-emerald-500/40 transition-all"
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-                  <Minimize2 className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Up to -90%
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-black text-foreground">Lossless File Compressor</h3>
-                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
-                  Shrink heavy images, documents, and PDFs down to email-friendly file sizes without noticeable fidelity loss.
-                </p>
-              </div>
-
-              <div className="space-y-1.5 pt-1 text-xs text-foreground/90 font-medium">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Smart adaptive quantization</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Batch compress multiple files</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-border/70 flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">All formats</span>
-              <Link
-                href="/compress"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card border border-border hover:border-emerald-400/50 text-xs font-bold text-foreground transition-all hover:bg-muted"
-              >
-                <span>Compress</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </motion.div>
-
-          {/* Bento Card 4: Archive Studio */}
-          <motion.div
-            variants={itemVariants}
-            className="lg:col-span-2 relative rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/15 via-card to-card p-6 flex flex-col justify-between overflow-hidden group shadow-lg hover:border-indigo-500/40 transition-all"
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center border border-indigo-500/20">
-                  <Archive className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                  ZIP Studio
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-black text-foreground">ZIP Archive Creator & Extractor</h3>
-                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed max-w-xl">
-                  Inspect archive contents directly in browser memory without extracting to disk, or package multiple files into clean ZIP bundles with single-click download.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                <span className="px-2.5 py-1 rounded-md bg-muted/60 border border-border/70 text-foreground">
-                  Unpack ZIP archives
-                </span>
-                <span className="px-2.5 py-1 rounded-md bg-muted/60 border border-border/70 text-foreground">
-                  Package bundles
-                </span>
-                <span className="px-2.5 py-1 rounded-md bg-muted/60 border border-border/70 text-foreground">
-                  Multi-file support
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-border/70 flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">Private client-side extraction</span>
-              <Link
-                href="/tools/archive"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-card border border-border hover:border-indigo-400/50 text-xs font-bold text-foreground transition-all hover:bg-muted"
-              >
-                <span>Open Archive Studio</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </motion.div>
-
-        </div>
-      </motion.div>
-
-      {/* ── 5. How It Works ── */}
-      <motion.div
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-60px" }}
-        variants={containerVariants}
-        className="space-y-8"
-      >
-        <motion.div variants={fadeUp} custom={0} className="text-center space-y-2">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-primary">Simple Process</p>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">How Switchr works</h2>
-          <p className="text-sm text-muted-foreground max-w-lg mx-auto">Three seamless steps to transform any file. Zero technical skills required.</p>
-        </motion.div>
-
-        <div className="relative grid sm:grid-cols-3 gap-4">
-          {[
-            { step: "01", title: "Drop your file",     desc: "Drag & drop or click to select. Format and metadata are detected instantly.", icon: Upload,    color: "text-blue-500",    bg: "from-blue-500/15 to-blue-600/5",      border: "border-blue-500/20", action: "upload" as const },
-            { step: "02", title: "Choose output",      desc: "Pick from supported formats or use one of our precision presets.",     icon: Settings2, color: "text-violet-500",  bg: "from-violet-500/15 to-violet-600/5",  border: "border-violet-500/20", href: "/convert" },
-            { step: "03", title: "Download instantly", desc: "Converted right in browser memory. No queue wait, no tracking, no limits.", icon: Download,  color: "text-emerald-500", bg: "from-emerald-500/15 to-emerald-600/5", border: "border-emerald-500/20", href: "/history" },
-          ].map((item, i) => {
-            const Icon = item.icon;
-            const content = (
-              <div className={`relative z-10 p-6 rounded-2xl border ${item.border} bg-gradient-to-br ${item.bg} backdrop-blur-sm flex flex-col items-center text-center gap-3 h-full transition-all group cursor-pointer hover:shadow-lg`}>
-                <div className="text-[10px] font-black tracking-[0.18em] text-muted-foreground/60 uppercase mb-1">{item.step}</div>
-                <div className={`w-14 h-14 rounded-2xl bg-card border ${item.border} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}>
-                  <Icon className={`w-6 h-6 ${item.color}`} />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-foreground text-sm group-hover:text-primary transition-colors">{item.title}</h3>
-                  <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{item.desc}</p>
-                </div>
-              </div>
-            );
-
-            return (
-              <motion.div
-                key={item.step}
-                variants={itemVariants}
-                custom={i}
-                whileHover={{ y: -6, transition: { type: "spring", stiffness: 350 } }}
-              >
-                {"action" in item && item.action === "upload" ? (
-                  <button type="button" onClick={() => triggerUpload()} className="w-full text-left">
-                    {content}
-                  </button>
-                ) : (
-                  <Link href={item.href || "#"} className="block w-full">
-                    {content}
-                  </Link>
-                )}
-              </motion.div>
-            );
-          })}
-        </div>
-      </motion.div>
-
-      {/* ── 6. Interactive Format Transformation & Quality Comparison ── */}
-      <motion.section
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: 0.6, ease: smoothEase }}
-      >
-        <FormatTransformationShowcase />
-      </motion.section>
-
-      {/* ── 7. Major Categories: Convert by Format ── */}
-      <motion.div
-        id="convert"
-        className="content-section content-section-formats space-y-5"
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-60px" }}
-        variants={containerVariants}
-      >
-        <motion.div
-          variants={fadeUp}
-          custom={0}
-          className="section-heading flex items-center justify-between border-b border-border/70 pb-3"
-        >
+      {/* ── 4. Supported Formats Quick-Jump Bar (29 Formats) ── */}
+      <section aria-label="Supported file formats" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <h3 className="text-sm font-extrabold uppercase tracking-wider text-muted-foreground">
-              Convert by Format
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Explore our high-speed client-side converter suites</p>
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#181A20]">
+              Browse by File Extension
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Click any format below to jump directly into its client-side converter.
+            </p>
           </div>
           <Link
             href="/convert"
-            className="text-xs font-bold text-primary hover:underline flex items-center gap-1 group"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#EE5448] hover:underline"
           >
-            <span>All Converters</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            <span>Explore all format pairs</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-        </motion.div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          {CONVERT_CATEGORIES.map((cat, i) => {
-            const Icon = cat.icon;
-            return (
-              <motion.div
-                key={cat.title}
-                variants={itemVariants}
-                custom={i}
-                whileHover={{ y: -4, transition: { type: "spring", stiffness: 350, damping: 18 } }}
-                whileTap={{ scale: 0.97 }}
-              >
-                <Link
-                  href={cat.href}
-                  className={`format-card p-4 border rounded-2xl flex flex-col items-center text-center gap-2 group block bg-card/75 backdrop-blur-sm transition-all hover:border-primary/50 hover:shadow-lg`}
-                >
-                  <motion.div
-                    whileHover={{ scale: 1.15, rotate: 5 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center ${cat.color}`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </motion.div>
-                  <div>
-                    <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">{cat.title}</h4>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{cat.desc}</p>
-                  </div>
-                </Link>
-              </motion.div>
-            );
-          })}
         </div>
-      </motion.div>
 
-      {/* ── 8. Featured Tools Grid ── */}
-      <motion.div
-        className="content-section content-section-tools space-y-5"
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-60px" }}
-        variants={containerVariants}
-      >
-        <motion.div
-          variants={fadeUp}
-          custom={0}
-          className="section-heading flex items-center justify-between border-b border-white/15 pb-3"
-        >
+        <div className="flex flex-wrap gap-2">
+          {SUPPORTED_FORMAT_PILLS.map((fmt) => (
+            <Link
+              key={fmt.ext}
+              href={fmt.href}
+              className="rounded-lg border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-bold text-[#181A20] shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:border-[#EE5448] hover:text-[#EE5448] transition-colors"
+            >
+              .{fmt.ext}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ── 5. Flagship Multi-Tool Studios Showcase ── */}
+      <section aria-label="Flagship multi-tool workspaces" className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <h3 className="text-sm font-extrabold uppercase tracking-wider text-white/80">
-              Featured Tools Suite
-            </h3>
-            <p className="text-xs text-white/60 mt-0.5">Specialized offline utilities for everyday workflows</p>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#181A20]">
+              Full-Featured Interactive Studios
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Need granular sliders, live histograms, DPI settings, or live table previews? Open any dedicated workspace below.
+            </p>
           </div>
           <Link
             href="/tools"
-            className="text-xs font-bold text-white hover:text-white/80 flex items-center gap-1 group transition-colors"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#EE5448] hover:underline"
           >
-            <span>All Tools Directory</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform text-white" />
+            <span>View complete directory</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-        </motion.div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {FEATURED_TOOLS.map((tool, i) => {
-            const Icon = tool.icon;
-            return (
-              <motion.div
-                key={tool.title}
-                variants={itemVariants}
-                custom={i}
-                whileHover={{ y: -4, transition: { type: "spring", stiffness: 350, damping: 18 } }}
-                whileTap={{ scale: 0.97 }}
-              >
-                <Link
-                  href={tool.href}
-                  className="quick-tool-card p-4 sm:p-5 border border-white/20 rounded-2xl flex items-center gap-3.5 group block bg-white/10 backdrop-blur-md hover:border-white/40 hover:bg-white/15 hover:shadow-xl hover:shadow-white/5 transition-all"
-                >
-                  <div
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tool.color} group-hover:scale-110 transition-transform shadow-xs border border-white/15`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-xs sm:text-sm font-bold text-white truncate group-hover:text-white transition-colors">
-                        {tool.title}
-                      </h4>
-                      {"badge" in tool && tool.badge && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white text-[9px] font-black shrink-0 border border-white/30">
-                          {tool.badge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-white/70 truncate mt-0.5">{tool.desc}</p>
-                  </div>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-white/60 group-hover:text-white opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                </Link>
-              </motion.div>
-            );
-          })}
         </div>
-      </motion.div>
 
-      {/* ── 9. Why Switchr – Feature Grid ── */}
-      <motion.div
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-60px" }}
-        variants={containerVariants}
-        className="space-y-8"
-      >
-        <motion.div variants={fadeUp} custom={0} className="text-center space-y-2">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-primary">Why Switchr</p>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Built different, by design</h2>
-          <p className="text-sm text-muted-foreground max-w-md mx-auto">Every architectural decision puts you in complete control of your data.</p>
-        </motion.div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {([
-            { title: "100% Private",   desc: "Files never leave your device. Everything runs client-side inside your browser sandbox.",  icon: Lock,         gradient: "from-emerald-500 to-teal-500",  bg: "bg-emerald-500/8", border: "border-emerald-500/20", graphic: "/graphics/graphic-vault.jpg" },
-            { title: "No Size Limits", desc: "No file-size caps, no daily quotas, no paywalls. Process as many gigabytes as you need.", icon: Zap,          gradient: "from-amber-500 to-orange-500",  bg: "bg-amber-500/8",   border: "border-amber-500/20", graphic: "/graphics/graphic-unlimited.jpg" },
-            { title: "Lightning Fast", desc: "Powered by WebAssembly & hardware native threads for near-instant execution.",             icon: Cpu,          gradient: "from-blue-500 to-indigo-500",   bg: "bg-blue-500/8",    border: "border-blue-500/20", graphic: "/graphics/graphic-speed.jpg" },
-            { title: "Works Offline",  desc: "No internet connection required after initial page load. Your tools stay with you.",       icon: Globe,        gradient: "from-violet-500 to-purple-500", bg: "bg-violet-500/8",  border: "border-violet-500/15" },
-            { title: "Zero Account",   desc: "No registration, no credit card, no sign-ups. Free public utility for everyone.",          icon: CheckCircle2, gradient: "from-pink-500 to-rose-500",     bg: "bg-pink-500/8",    border: "border-pink-500/15" },
-            { title: "Instant Results",desc: "Real-time stream conversion with zero waiting queues or artificial download timers.",       icon: RefreshCw,    gradient: "from-cyan-500 to-sky-500",      bg: "bg-cyan-500/8",    border: "border-cyan-500/15" },
-          ] as const).map((feat, i) => {
-            const Icon = feat.icon;
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {FLAGSHIP_STUDIOS.map((studio) => {
+            const Icon = studio.icon;
             return (
-              <motion.div
-                key={feat.title}
-                variants={itemVariants}
-                custom={i}
-                whileHover={{ y: -5, scale: 1.01, transition: { type: "spring", stiffness: 350 } }}
-                className={`feature-card relative p-5 rounded-2xl border ${feat.border} ${feat.bg} backdrop-blur-sm overflow-hidden group flex flex-col justify-between`}
+              <div
+                key={studio.id}
+                className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:border-slate-300 hover:shadow-md transition-all"
               >
-                <div className="feature-card-shimmer" />
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${feat.gradient} flex items-center justify-center shadow-lg`}>
-                      <Icon className="w-5 h-5 text-white" />
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-white shrink-0"
+                      style={{ backgroundColor: studio.color }}
+                    >
+                      <Icon className="h-5 w-5" />
                     </div>
-                    {"graphic" in feat && feat.graphic && (
-                      <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-white/20 shadow-md group-hover:scale-110 transition-transform duration-300">
-                        <Image
-                          src={feat.graphic}
-                          alt={feat.title}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
-                      </div>
-                    )}
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      {studio.badge}
+                    </span>
                   </div>
-                  <h3 className="font-extrabold text-foreground text-sm mb-1">{feat.title}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{feat.desc}</p>
+
+                  <div>
+                    <h3 className="text-base font-bold text-[#181A20]">
+                      {studio.title}
+                    </h3>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
+                      {studio.desc}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {studio.chips.map((chip) => (
+                      <span
+                        key={chip}
+                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </motion.div>
+
+                <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                  <Link
+                    href={studio.primaryHref}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#EE5448] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#dc4438] transition-colors"
+                  >
+                    <span>{studio.primaryLabel}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  {studio.secondaryHref && studio.secondaryLabel && (
+                    <Link
+                      href={studio.secondaryHref}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#181A20] hover:bg-slate-50 transition-colors"
+                    >
+                      <span>{studio.secondaryLabel}</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
-      </motion.div>
+      </section>
 
-      {/* ── 10. Privacy Architecture Infographic ── */}
-      <motion.section
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: 0.6, ease: smoothEase }}
-      >
-        <PrivacyArchitectureGraphic />
-      </motion.section>
-
-      {/* ── 11. Bottom High-Impact Call to Action ── */}
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: 0.6, ease: smoothEase }}
-        className="relative rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card p-8 sm:p-12 text-center overflow-hidden shadow-2xl"
-      >
-        <div className="absolute -top-24 -left-24 w-72 h-72 bg-primary/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 max-w-2xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 text-primary text-xs font-black">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Instant & Confidential</span>
-          </div>
-
-          <h2 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">
-            Ready to convert your files?
-          </h2>
-
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Transform photos, documents, and media locally in your browser with zero software installation and complete privacy.
-          </p>
-
-          <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/convert"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 hover:bg-primary/90 hover:shadow-primary/35 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Start Converting Free</span>
-            </Link>
-
-            <Link
-              href="/tools/enhance"
-              className="inline-flex items-center gap-2 rounded-xl border border-purple-500/40 bg-purple-500/10 px-5 py-3.5 text-sm font-bold text-purple-300 hover:bg-purple-500/20 hover:border-purple-500/60 hover:-translate-y-0.5 transition-all"
-            >
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              <span>AI Photo Enhancer</span>
-            </Link>
-
-            <Link
-              href="/tools"
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-5 py-3.5 text-sm font-bold text-foreground hover:bg-muted transition-all"
-            >
-              <span>Explore All Tools</span>
-            </Link>
-          </div>
+      {/* ── 6. How SwitchRX Works & Local-First Privacy Architecture ── */}
+      <section aria-label="How SwitchRX works and privacy guarantees" className="space-y-6">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[
+            {
+              value: `${TOOLS_CATALOG.length}+`,
+              label: "Built-In Tools",
+              desc: "PDF, AI, image, media, data & ZIP",
+              color: "#EE5448",
+              icon: FileCode,
+              href: "/tools",
+            },
+            {
+              value: "29+",
+              label: "File Formats",
+              desc: "Office, camera RAW/HEIC, AV & code",
+              color: "#2E67C8",
+              icon: Settings2,
+              href: "/convert",
+            },
+            {
+              value: "100%",
+              label: "Free Forever",
+              desc: "No daily caps, watermarks, or logins",
+              color: "#189B6E",
+              icon: CheckCircle2,
+              href: "/about",
+            },
+            {
+              value: "0 Bytes",
+              label: "Uploaded to Cloud",
+              desc: "Runs locally in browser RAM & offline",
+              color: "#4B53B8",
+              icon: Lock,
+              href: "/privacy",
+            },
+          ].map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <Link
+                key={stat.label}
+                href={stat.href}
+                className="group flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:border-slate-300 hover:shadow-md transition-all"
+              >
+                <div
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-white mb-3"
+                  style={{ backgroundColor: stat.color }}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+                <span className="text-2xl font-extrabold tracking-tight text-[#181A20] group-hover:text-[#EE5448] transition-colors">
+                  {stat.value}
+                </span>
+                <span className="mt-0.5 text-sm font-bold text-[#181A20]">
+                  {stat.label}
+                </span>
+                <span className="mt-0.5 text-xs text-slate-500">{stat.desc}</span>
+              </Link>
+            );
+          })}
         </div>
-      </motion.div>
 
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[
+            {
+              step: "STEP 01",
+              title: "Select a Tool or Drop Any File",
+              desc: "Pick any of the 100+ tools above or drop your file directly into the smart detector. Formats and dimensions are analyzed locally in milliseconds.",
+              icon: Upload,
+              color: "#2E67C8",
+            },
+            {
+              step: "STEP 02",
+              title: "Customize Quality, DPI, or Security",
+              desc: "Fine-tune compression ratios, page order, AES-128 passwords, 4K AI upscaling, audio bitrates, or live CSV/JSON previews right in your tab.",
+              icon: Settings2,
+              color: "#8B3DB8",
+            },
+            {
+              step: "STEP 03",
+              title: "Download Instantly with Zero Uploads",
+              desc: "WebAssembly and WebGPU process your files directly on your device—no cloud queues, zero privacy risk, QR share support, and full offline PWA access.",
+              icon: Download,
+              color: "#189B6E",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.step}
+                className="rounded-xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-white"
+                    style={{ backgroundColor: item.color }}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <span className="text-[11px] font-extrabold tracking-wider text-slate-400">
+                    {item.step}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-[#181A20]">
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
+                  {item.desc}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
-

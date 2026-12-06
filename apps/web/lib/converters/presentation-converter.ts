@@ -1001,3 +1001,97 @@ export async function presentationToHtml(file: File): Promise<string> {
 
   return html;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. DOCX to Plain Text & HTML
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function docxToText(file: File): Promise<string> {
+  const zip = await JSZip.loadAsync(file);
+  const docXmlFile = zip.file("word/document.xml");
+  if (!docXmlFile) {
+    throw new Error("Invalid DOCX file: word/document.xml not found");
+  }
+  const docXmlText = await docXmlFile.async("text");
+  const domParser = new DOMParser();
+  const docDoc = domParser.parseFromString(docXmlText, "text/xml");
+
+  const paragraphs = docDoc.getElementsByTagName("w:p");
+  const lines: string[] = [];
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const p = paragraphs[i];
+    const isBullet = !!p.getElementsByTagName("w:numPr")[0];
+    const tRuns = p.getElementsByTagName("w:t");
+    let fullParaText = "";
+    for (let t = 0; t < tRuns.length; t++) {
+      fullParaText += tRuns[t].textContent || "";
+    }
+    fullParaText = fullParaText.trim();
+    if (!fullParaText) continue;
+    lines.push(isBullet ? `• ${fullParaText}` : fullParaText);
+  }
+
+  return lines.join("\n\n");
+}
+
+export async function docxToHtml(file: File): Promise<string> {
+  const zip = await JSZip.loadAsync(file);
+  const docXmlFile = zip.file("word/document.xml");
+  if (!docXmlFile) {
+    throw new Error("Invalid DOCX file: word/document.xml not found");
+  }
+  const docXmlText = await docXmlFile.async("text");
+  const domParser = new DOMParser();
+  const docDoc = domParser.parseFromString(docXmlText, "text/xml");
+
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  const cleanTitle = esc(file.name.replace(/\.[^/.]+$/, ""));
+  const bodyBlocks: string[] = [];
+  const paragraphs = docDoc.getElementsByTagName("w:p");
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const p = paragraphs[i];
+    const pStyle =
+      p.getElementsByTagName("w:pStyle")[0]?.getAttribute("w:val")?.toLowerCase() || "";
+    const isBullet = !!p.getElementsByTagName("w:numPr")[0];
+    const tRuns = p.getElementsByTagName("w:t");
+    let text = "";
+    for (let t = 0; t < tRuns.length; t++) {
+      text += tRuns[t].textContent || "";
+    }
+    text = text.trim();
+    if (!text) continue;
+
+    if (pStyle.includes("heading1") || pStyle.includes("title")) {
+      bodyBlocks.push(`<h2>${esc(text)}</h2>`);
+    } else if (pStyle.includes("heading2")) {
+      bodyBlocks.push(`<h3>${esc(text)}</h3>`);
+    } else if (isBullet) {
+      bodyBlocks.push(`<li>${esc(text)}</li>`);
+    } else {
+      bodyBlocks.push(`<p>${esc(text)}</p>`);
+    }
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${cleanTitle}</title>
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; background: #EEF1F6; color: #181A20; margin: 0; padding: 40px 20px; line-height: 1.65; }
+    article { max-width: 820px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 36px; }
+    h1 { margin-top: 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <article>
+    <h1>${cleanTitle}</h1>
+    ${bodyBlocks.join("\n    ")}
+  </article>
+</body>
+</html>`;
+}

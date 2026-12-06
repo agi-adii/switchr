@@ -52,8 +52,8 @@ export function ImageHistogram({ data, className = "" }: HistogramProps) {
           <span className="flex items-center gap-1 text-blue-500">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> B
           </span>
-          <span className="flex items-center gap-1 text-neutral-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-neutral-300" /> Luma
+          <span className="flex items-center gap-1 text-slate-600">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-600" /> Luma
           </span>
         </div>
       </div>

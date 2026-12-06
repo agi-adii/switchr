@@ -441,14 +441,14 @@ export default function PhotoEnhancerPage() {
                 }
               }}
             />
-            <div className="relative w-16 h-16 rounded-2xl bg-white/10 border border-white/20 text-violet-300 flex items-center justify-center mx-auto mb-4 shadow-sm backdrop-blur-sm group-hover:scale-105 group-hover:border-violet-400/50 transition-all duration-300">
-              <UploadCloud className="w-8 h-8" />
+            <div className="relative w-14 h-14 rounded-xl bg-[#8B3DB8] text-white flex items-center justify-center mx-auto mb-4 shadow-sm group-hover:scale-105 transition-all duration-300">
+              <UploadCloud className="w-7 h-7" />
             </div>
-            <h3 className="text-base sm:text-lg font-bold text-white mb-1.5">
+            <h3 className="text-base sm:text-lg font-bold text-[#181A20] mb-1.5">
               Drop your photo here, or{" "}
-              <span className="text-violet-400 underline underline-offset-2">browse files</span>
+              <span className="text-[#EE5448] underline underline-offset-2">browse files</span>
             </h3>
-            <p className="text-xs text-white/70 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
               Supports JPG, PNG, WebP, Apple HEIC, and BMP. Processed 100% client-side with zero server uploads.
             </p>
           </div>
@@ -492,7 +492,7 @@ export default function PhotoEnhancerPage() {
               </button>
 
               {isProcessing && (
-                <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/15 text-violet-300 text-xs font-bold animate-pulse max-w-[280px] truncate border border-violet-400/30">
+                <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/10 text-violet-700 text-xs font-bold animate-pulse max-w-[280px] truncate border border-violet-500/25">
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                   <span className="truncate">{statusMessage || `${Math.round(progress * 100)}%`}</span>
                 </span>
@@ -500,7 +500,7 @@ export default function PhotoEnhancerPage() {
 
               <button
                 onClick={handleReset}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-600 hover:text-[#181A20] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Change Photo
@@ -521,8 +521,8 @@ export default function PhotoEnhancerPage() {
                 enhancedHeight={enhancedHeight}
               />
             ) : (
-              <div className="aspect-[16/10] w-full rounded-2xl bg-white/[0.02] border border-white/10 flex items-center justify-center text-muted-foreground">
-                <Loader2 className="w-6 h-6 animate-spin text-violet-400" />
+              <div className="aspect-[16/10] w-full rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-muted-foreground">
+                <Loader2 className="w-6 h-6 animate-spin text-violet-600" />
               </div>
             )}
 
@@ -530,7 +530,7 @@ export default function PhotoEnhancerPage() {
             <ImageHistogram data={histogramData} />
 
             {/* 1-Click Smart Presets */}
-            <div className="space-y-2 pt-2 border-t border-white/10">
+            <div className="space-y-2 pt-2 border-t border-slate-200">
               <div className="flex items-center justify-between">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   1-Click AI Presets
@@ -553,10 +553,10 @@ export default function PhotoEnhancerPage() {
                     <button
                       key={p.id}
                       onClick={() => handleSelectPreset(p.id)}
-                      className={`relative flex flex-col p-3 rounded-2xl border text-left transition-all cursor-pointer backdrop-blur-md ${
+                      className={`relative flex flex-col p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                         isActive
-                          ? "border-violet-400/80 bg-violet-500/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_4px_16px_rgba(139,92,246,0.25)] scale-[1.02]"
-                          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:border-violet-400/40"
+                          ? "border-violet-500 bg-violet-50 shadow-sm scale-[1.01]"
+                          : "border-slate-200 bg-slate-50/70 hover:bg-white hover:border-violet-300"
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1.5">
@@ -637,7 +637,7 @@ export default function PhotoEnhancerPage() {
 
               {/* Tab 1: Tone & Light Components */}
               {activeTab === "tone" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 p-5 rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 p-5 rounded-2xl bg-slate-50 border border-slate-200 animate-in fade-in duration-150">
                   {/* Exposure */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-[11px] font-bold">
@@ -768,7 +768,7 @@ export default function PhotoEnhancerPage() {
 
               {/* Tab 2: Color & White Balance Components */}
               {activeTab === "color" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 p-5 rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 p-5 rounded-2xl bg-slate-50 border border-slate-200 animate-in fade-in duration-150">
                   {/* Temperature */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-[11px] font-bold">
@@ -857,7 +857,7 @@ export default function PhotoEnhancerPage() {
 
               {/* Tab 3: Detail & Denoise Components */}
               {activeTab === "detail" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 p-5 rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 p-5 rounded-2xl bg-slate-50 border border-slate-200 animate-in fade-in duration-150">
                   {/* Clarity */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-[11px] font-bold">
@@ -940,21 +940,21 @@ export default function PhotoEnhancerPage() {
             </div>
 
             {/* Export & Super-Resolution Bar */}
-            <div className="flex flex-col gap-4 pt-4 border-t border-white/10">
+            <div className="flex flex-col gap-4 pt-4 border-t border-slate-200">
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
                 {/* Resolution Scale & Model Engine */}
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-muted-foreground">Upscale:</span>
-                    <div className="flex bg-white/[0.04] backdrop-blur-md p-1 rounded-xl border border-white/10">
+                    <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
                       {([1, 2, 4] as const).map((sc) => (
                         <button
                           key={sc}
                           onClick={() => handleScaleChange(sc)}
                           className={`px-3 py-1 font-bold text-[11px] rounded-lg transition-all cursor-pointer ${
                             exportScale === sc
-                              ? "bg-white/15 text-foreground shadow-xs border border-white/20"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? "bg-white text-[#181A20] shadow-xs border border-slate-200"
+                              : "text-slate-600 hover:text-[#181A20]"
                           }`}
                         >
                           {sc === 1 ? "1x (Original)" : `${sc}x Super-Res`}
@@ -966,13 +966,13 @@ export default function PhotoEnhancerPage() {
                   {exportScale > 1 && (
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-muted-foreground">Engine:</span>
-                      <div className="flex bg-white/[0.04] backdrop-blur-md p-1 rounded-xl border border-white/10">
+                      <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
                         <button
                           onClick={() => handleMethodChange("real-esrgan")}
                           className={`flex items-center gap-1.5 px-2.5 py-1 font-bold text-[11px] rounded-lg transition-all cursor-pointer ${
                             upscaleMethod === "real-esrgan"
                               ? "bg-violet-600 text-white shadow-xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              : "text-slate-600 hover:text-[#181A20]"
                           }`}
                           title="Real-ESRGAN deep neural network running directly in-browser via ONNX Runtime & WebGPU"
                         >
@@ -983,8 +983,8 @@ export default function PhotoEnhancerPage() {
                           onClick={() => handleMethodChange("bicubic")}
                           className={`flex items-center gap-1.5 px-2.5 py-1 font-bold text-[11px] rounded-lg transition-all cursor-pointer ${
                             upscaleMethod === "bicubic"
-                              ? "bg-white/15 text-foreground shadow-xs border border-white/20"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? "bg-white text-[#181A20] shadow-xs border border-slate-200"
+                              : "text-slate-600 hover:text-[#181A20]"
                           }`}
                           title="Instant high-order bicubic interpolation with directional edge sharpening"
                         >
@@ -1002,22 +1002,22 @@ export default function PhotoEnhancerPage() {
                   <select
                     value={exportFormat}
                     onChange={(e) => setExportFormat(e.target.value as any)}
-                    className="bg-white/[0.04] backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 text-foreground font-semibold text-xs cursor-pointer"
+                    className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[#181A20] font-semibold text-xs cursor-pointer"
                   >
-                    <option value="jpg" className="bg-[#0d0d14] text-foreground">JPEG Photo</option>
-                    <option value="png" className="bg-[#0d0d14] text-foreground">Lossless PNG</option>
-                    <option value="webp" className="bg-[#0d0d14] text-foreground">WebP Next-Gen</option>
+                    <option value="jpg" className="bg-white text-[#181A20]">JPEG Photo</option>
+                    <option value="png" className="bg-white text-[#181A20]">Lossless PNG</option>
+                    <option value="webp" className="bg-white text-[#181A20]">WebP Next-Gen</option>
                   </select>
                 </div>
               </div>
 
               {exportScale > 1 && upscaleMethod === "real-esrgan" && (
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-violet-500/5 border border-violet-500/20 text-[11px]">
-                  <div className="flex items-center gap-2 text-violet-400 font-medium">
-                    <Sparkles className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-violet-50 border border-violet-200 text-[11px]">
+                  <div className="flex items-center gap-2 text-violet-700 font-medium">
+                    <Sparkles className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                     <span>Real-ESRGAN General x4v3 Neural Network active (ONNX Runtime WebGPU/WASM)</span>
                   </div>
-                  <span className="hidden sm:inline-block text-[10px] text-muted-foreground font-mono">
+                  <span className="hidden sm:inline-block text-[10px] text-slate-500 font-mono">
                     100% In-Browser ML • 0 Server Uploads
                   </span>
                 </div>

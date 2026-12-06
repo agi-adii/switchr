@@ -55,7 +55,10 @@ export default function AudioConverterPage() {
     onProgress: (p: number) => void
   ) => {
     const ffmpeg = await loadFfmpeg();
-    const url = await convertFile(ffmpeg, file, toFormat, onProgress);
+    const url = await convertFile(ffmpeg, file, toFormat, onProgress, {
+      audioBitrate: bitrate,
+      sampleRate,
+    });
     return { url };
   };
 
@@ -118,10 +121,11 @@ export default function AudioConverterPage() {
 
       <ConverterTemplate
         title="Audio Converter"
-        description="Convert audio tracks between MP3, WAV, AAC, and other formats client-side using FFmpeg."
+        description="Convert audio tracks between MP3, WAV, AAC, FLAC, OGG, and M4A client-side using FFmpeg."
         breadcrumbs={[{ label: "Convert", href: "/convert" }, { label: "Audio" }]}
         accept="audio/*"
         recommendedFormats={["mp3", "wav", "aac"]}
+        moreFormats={["ogg", "flac", "m4a"]}
         defaultTarget="mp3"
         category="audio"
         advancedOptionsNode={advancedOptions}

@@ -25,49 +25,49 @@ const TOOL_GROUPS = [
     category: "Image Tools",
     badge: "Visual & Photos",
     tools: [
-      { name: "AI Photo Enhancer", desc: "Real-ESRGAN neural super-resolution, dynamic range & tone calibration", href: "/tools/enhance", icon: Sparkles, tag: "AI" },
-      { name: "Image Converter", desc: "Convert JPG, PNG, WEBP, SVG, and BMP", href: "/convert/images", icon: FileImage },
-      { name: "Image Compressor", desc: "Reduce photo file sizes with smart adaptive compression", href: "/compress", icon: FileImage },
-      { name: "Image to PDF", desc: "Compile single or multiple photos into PDF", href: "/pdf-tools", icon: FileText },
+      { name: "AI Photo Enhancer", desc: "Real-ESRGAN neural super-resolution, dynamic range & tone calibration", href: "/tools/enhance", icon: Sparkles, iconBg: "#8B3DB8", tag: "AI" },
+      { name: "Image Converter", desc: "Convert JPG, PNG, WEBP, SVG, and BMP", href: "/convert/images", icon: FileImage, iconBg: "#2E67C8" },
+      { name: "Image Compressor", desc: "Reduce photo file sizes with smart adaptive compression", href: "/compress", icon: FileImage, iconBg: "#189B6E" },
+      { name: "Image to PDF", desc: "Compile single or multiple photos into PDF", href: "/pdf-tools?tab=images", icon: FileText, iconBg: "#E6A825" },
     ],
   },
   {
     category: "PDF Tools",
     badge: "Documents",
     tools: [
-      { name: "PDF to Image", desc: "Extract high-resolution PNG, JPG, or WebP images", href: "/pdf-tools?tab=pdfToImage", icon: FileImage },
-      { name: "Multi-Image to PDF", desc: "Compile photos and HEIC scans into a polished PDF", href: "/pdf-tools?tab=images", icon: FileText },
-      { name: "Password Protect PDF", desc: "Encrypt and secure PDF documents with custom passwords", href: "/pdf-tools?tab=protect", icon: FileText },
-      { name: "Unlock PDF", desc: "Remove passwords and security restrictions from PDFs", href: "/pdf-tools?tab=unlock", icon: FileText },
-      { name: "Text to PDF", desc: "Create clean PDF documents from plain text", href: "/pdf-tools?tab=text", icon: FileText },
-      { name: "Compress PDF", desc: "Reduce PDF document file size with calibrated quality", href: "/compress", icon: FileText },
+      { name: "PDF to Image", desc: "Extract high-resolution PNG, JPG, or WebP images", href: "/pdf-tools?tab=pdfToImage", icon: FileImage, iconBg: "#EE5D4E" },
+      { name: "Multi-Image to PDF", desc: "Compile photos and HEIC scans into a polished PDF", href: "/pdf-tools?tab=images", icon: FileText, iconBg: "#EE5448" },
+      { name: "Password Protect PDF", desc: "Encrypt and secure PDF documents with custom passwords", href: "/pdf-tools?tab=protect", icon: FileText, iconBg: "#4B53B8" },
+      { name: "Unlock PDF", desc: "Remove passwords and security restrictions from PDFs", href: "/pdf-tools?tab=unlock", icon: FileText, iconBg: "#0EA5E9" },
+      { name: "Text to PDF", desc: "Create clean PDF documents from plain text", href: "/pdf-tools?tab=text", icon: FileText, iconBg: "#2E67C8" },
+      { name: "Compress PDF", desc: "Reduce PDF document file size with calibrated quality", href: "/compress?tab=pdf", icon: FileText, iconBg: "#189B6E" },
     ],
   },
   {
     category: "Media Tools",
     badge: "Audio & Video",
     tools: [
-      { name: "Audio Converter", desc: "Convert MP3, WAV, AAC, and more", href: "/convert/audio", icon: Music },
-      { name: "Video Converter", desc: "Convert MP4, WebM, MOV, and MKV", href: "/convert/video", icon: Video },
-      { name: "Video to MP3", desc: "Extract audio sound from video clips", href: "/convert/video", icon: Music },
-      { name: "Video to GIF", desc: "Make short animated GIF loops", href: "/convert/video", icon: Video },
+      { name: "Audio Converter", desc: "Convert MP3, WAV, AAC, and more", href: "/convert/audio", icon: Music, iconBg: "#189B6E" },
+      { name: "Video Converter", desc: "Convert MP4, WebM, MOV, and MKV", href: "/convert/video", icon: Video, iconBg: "#8B3DB8" },
+      { name: "Video to MP3", desc: "Extract audio sound from video clips", href: "/convert/mp4-to-mp3", icon: Music, iconBg: "#0284C7" },
+      { name: "Video to GIF", desc: "Make short animated GIF loops", href: "/convert/mp4-to-gif", icon: Video, iconBg: "#E11D48" },
     ],
   },
   {
     category: "File & Archive Tools",
     badge: "Packaging",
     tools: [
-      { name: "ZIP Creator", desc: "Package multiple files into a clean archive", href: "/tools/archive", icon: Archive },
-      { name: "ZIP Extractor", desc: "Unpack and inspect ZIP files in browser", href: "/tools/archive", icon: Archive },
+      { name: "ZIP Creator", desc: "Package multiple files into a clean archive", href: "/tools/archive?tab=create", icon: Archive, iconBg: "#E26A2C" },
+      { name: "ZIP Extractor", desc: "Unpack and inspect ZIP files in browser", href: "/tools/archive?tab=extract", icon: Archive, iconBg: "#4B53B8" },
     ],
   },
   {
     category: "Data Tools",
     badge: "Code & Structured",
     tools: [
-      { name: "JSON to CSV", desc: "Convert JSON array to spreadsheet rows", href: "/convert/data", icon: FileCode },
-      { name: "CSV to JSON", desc: "Convert spreadsheet tables to JSON", href: "/convert/data", icon: FileCode },
-      { name: "XML Converter", desc: "Convert XML structure into clean JSON", href: "/convert/data", icon: FileCode },
+      { name: "JSON to CSV", desc: "Convert JSON array to spreadsheet rows", href: "/convert/json-to-csv", icon: FileCode, iconBg: "#1D7D44" },
+      { name: "CSV to JSON", desc: "Convert spreadsheet tables to JSON", href: "/convert/csv-to-json", icon: FileCode, iconBg: "#2E67C8" },
+      { name: "XML Converter", desc: "Convert XML structure into clean JSON", href: "/convert/data", icon: FileCode, iconBg: "#7C3AED" },
     ],
   },
 ];
@@ -151,20 +151,20 @@ export default function ToolsDirectoryPage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.4, delay: 0.06 }}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-white text-xs font-bold mb-2 backdrop-blur-md shadow-xs"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-[#EE5448] text-xs font-bold mb-2 shadow-xs"
         >
-          <Sparkles className="w-3.5 h-3.5 text-white" />
+          <Sparkles className="w-3.5 h-3.5 text-[#EE5448]" />
           Complete Tool Index
         </motion.div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-          All Switchr Tools
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#181A20]">
+          All SwitchRX Tools
         </h1>
-        <p className="text-xs sm:text-sm text-white/70 max-w-lg mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
           Every tool is completely free, runs client-side fast, and requires zero account creation.
         </p>
       </motion.div>
 
-      <div className="space-y-12">
+      <div className="space-y-12 mb-12">
         {TOOL_GROUPS.map((group, gi) => (
           <motion.div
             key={group.category}
@@ -175,16 +175,16 @@ export default function ToolsDirectoryPage() {
             transition={{ delay: gi * 0.04 }}
             className="space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
-              <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
+            <div className="flex items-center justify-between border-b border-slate-200/90 pb-2.5">
+              <h2 className="text-base sm:text-lg font-extrabold text-[#181A20] tracking-tight flex items-center gap-2">
                 <span>{group.category}</span>
                 {group.badge && (
-                  <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-white/70">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
                     {group.badge}
                   </span>
                 )}
               </h2>
-              <span className="text-xs font-semibold text-white/60">
+              <span className="text-xs font-semibold text-slate-500">
                 {group.tools.length} tools
               </span>
             </div>
@@ -202,54 +202,39 @@ export default function ToolsDirectoryPage() {
                   <motion.div
                     key={tool.name}
                     variants={cardVariants}
-                    whileHover={{ y: -4, transition: { type: "spring", stiffness: 330, damping: 18 } }}
-                    whileTap={{ scale: 0.98 }}
                   >
                     <Link
                       href={tool.href}
-                      className="p-5 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl shadow-sm hover:border-white/40 hover:bg-white/15 hover:shadow-xl hover:shadow-white/5 transition-all duration-300 flex flex-col justify-between group block h-full relative overflow-hidden"
+                      className="p-5 bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between group block h-full"
                     >
-                      {/* Top highlight refraction line */}
-                      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent opacity-60 group-hover:opacity-100 transition-opacity" />
-
-                      {/* Ambient soft glow on hover */}
-                      <div className="absolute -top-10 -right-10 w-24 h-24 bg-white/5 rounded-full blur-xl pointer-events-none group-hover:bg-white/10 transition-all duration-500" />
-
-                      <div className="space-y-3 relative z-10">
+                      <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <motion.div
-                            whileHover={{ scale: 1.1, rotate: 6 }}
-                            transition={{ type: "spring", stiffness: 280, damping: 14 }}
-                            className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shadow-xs group-hover:bg-white/25 group-hover:border-white/30 transition-all"
+                          <div
+                            style={{ backgroundColor: tool.iconBg }}
+                            className="w-10 h-10 rounded-lg text-white flex items-center justify-center shrink-0"
                           >
-                            <Icon className="w-5 h-5 text-white" />
-                          </motion.div>
+                            <Icon className="w-5 h-5 text-white" strokeWidth={2} />
+                          </div>
                           {tool.tag && (
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-white/90">
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#EE5448]/10 text-[#EE5448]">
                               {tool.tag}
                             </span>
                           )}
                         </div>
 
                         <div>
-                          <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-white transition-colors">
+                          <h3 className="text-[15px] font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors">
                             {tool.name}
                           </h3>
-                          <p className="text-xs text-white/70 mt-1 leading-relaxed line-clamp-2">
+                          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed line-clamp-2">
                             {tool.desc}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-3 mt-4 border-t border-white/15 flex items-center justify-between text-xs font-semibold text-white/90 group-hover:text-white relative z-10">
+                      <div className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-600 group-hover:text-[#EE5448] transition-colors">
                         <span>Open Tool</span>
-                        <motion.span
-                          className="w-6 h-6 rounded-full bg-white/10 group-hover:bg-white/20 border border-white/15 group-hover:border-white/25 flex items-center justify-center transition-colors"
-                          whileHover={{ x: 2 }}
-                          transition={{ type: "spring", stiffness: 400 }}
-                        >
-                          <ArrowRight className="w-3.5 h-3.5 text-white group-hover:translate-x-0.5 transition-transform" />
-                        </motion.span>
+                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#EE5448] group-hover:translate-x-0.5 transition-transform" />
                       </div>
                     </Link>
                   </motion.div>

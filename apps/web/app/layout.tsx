@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "sonner";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
-import { GlobalAmbientMotion } from "@/components/global-ambient-motion";
 import { PageMotionWrapper } from "@/components/page-motion-wrapper";
 import Link from "next/link";
 import { Home, Repeat, Wrench, History } from "lucide-react";
 import { PwaProvider } from "@/lib/pwa-context";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -134,7 +134,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#EEF1F6",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -150,20 +150,17 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head />
       <body
-        className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-background font-sans antialiased flex flex-col pb-16 md:pb-0 relative overflow-x-hidden`}
+        className={`${inter.variable} ${geistMono.variable} min-h-screen bg-[#EEF1F6] text-[#181A20] font-sans antialiased flex flex-col pb-16 md:pb-0 relative overflow-x-hidden`}
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="light"
+          forcedTheme="light"
           disableTransitionOnChange
         >
           <PwaProvider>
             {/* Structured Data for Search Engine Rich Snippets */}
             <JsonLd />
-
-            {/* Continuous Moving Background Motion on every page */}
-            <GlobalAmbientMotion />
 
             <Navbar />
 
@@ -175,33 +172,33 @@ export default function RootLayout({
             <Footer />
 
             {/* Mobile Bottom Navigation */}
-            <nav aria-label="Mobile Navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#07071299]/95 backdrop-blur-xl border-t border-indigo-500/15 flex items-center justify-around py-3 px-2">
+            <nav aria-label="Mobile Navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 flex items-center justify-around py-2.5 px-2">
               <Link
                 href="/"
-                className="flex flex-col items-center gap-1.5 text-[10px] font-semibold text-zinc-500 hover:text-indigo-400 transition-colors"
+                className="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#EE5448] transition-colors"
               >
-                <span className="icon-btn w-8 h-8 rounded-[0.5rem]"><Home className="w-3.5 h-3.5" /></span>
+                <Home className="w-4 h-4" />
                 <span>Home</span>
               </Link>
               <Link
                 href="/convert"
-                className="flex flex-col items-center gap-1.5 text-[10px] font-semibold text-zinc-500 hover:text-indigo-400 transition-colors"
+                className="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#EE5448] transition-colors"
               >
-                <span className="icon-btn w-8 h-8 rounded-[0.5rem]"><Repeat className="w-3.5 h-3.5" /></span>
+                <Repeat className="w-4 h-4" />
                 <span>Convert</span>
               </Link>
               <Link
                 href="/tools"
-                className="flex flex-col items-center gap-1.5 text-[10px] font-semibold text-zinc-500 hover:text-indigo-400 transition-colors"
+                className="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#EE5448] transition-colors"
               >
-                <span className="icon-btn w-8 h-8 rounded-[0.5rem]"><Wrench className="w-3.5 h-3.5" /></span>
-                <span>Tools</span>
+                <Wrench className="w-4 h-4" />
+                <span>All Tools</span>
               </Link>
               <Link
                 href="/history"
-                className="flex flex-col items-center gap-1.5 text-[10px] font-semibold text-zinc-500 hover:text-indigo-400 transition-colors"
+                className="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#EE5448] transition-colors"
               >
-                <span className="icon-btn w-8 h-8 rounded-[0.5rem]"><History className="w-3.5 h-3.5" /></span>
+                <History className="w-4 h-4" />
                 <span>History</span>
               </Link>
             </nav>

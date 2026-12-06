@@ -2,7 +2,8 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
 import { createZip, extractZip, ZipEntry } from "@/lib/converters/archive-tools";
@@ -52,6 +53,23 @@ const ARCHIVE_FAQS = [
     answer: "Yes, 100% free with no watermarks, no sign-ups, and no advertising delays.",
   },
 ];
+
+function ArchiveTabSync({
+  onSelectTab,
+}: {
+  onSelectTab: (tab: "create" | "extract") => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "extract") {
+      onSelectTab("extract");
+    } else if (tab === "create") {
+      onSelectTab("create");
+    }
+  }, [searchParams, onSelectTab]);
+  return null;
+}
 
 export default function ArchiveToolsPage() {
   const [activeTab, setActiveTab] = useState<"create" | "extract">("create");
@@ -118,6 +136,9 @@ export default function ArchiveToolsPage() {
 
   return (
     <div className="w-full max-w-4xl mx-auto py-8 px-4 sm:px-6">
+      <Suspense fallback={null}>
+        <ArchiveTabSync onSelectTab={setActiveTab} />
+      </Suspense>
       <Breadcrumbs items={[{ label: "Tools", href: "/tools" }, { label: "Archive Tools" }]} />
 
       <div className="text-center space-y-2 mb-8">

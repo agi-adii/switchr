@@ -8,6 +8,8 @@ import {
   presentationToPdf,
   presentationToDocx,
   docxToPdf,
+  docxToText,
+  docxToHtml,
   presentationToText,
   presentationToHtml,
 } from "@/lib/converters/presentation-converter";
@@ -102,18 +104,59 @@ export default function DocumentConverterPage() {
     }
 
     // ── 2. Word Documents (DOCX) ──
-    if (isDocx && toFormat === "pdf") {
-      const pdfBlob = await docxToPdf(file, onProgress);
-      return {
-        url: URL.createObjectURL(pdfBlob),
-        newSize: pdfBlob.size,
-      };
+    if (isDocx) {
+      if (toFormat === "pdf") {
+        const pdfBlob = await docxToPdf(file, onProgress);
+        return {
+          url: URL.createObjectURL(pdfBlob),
+          newSize: pdfBlob.size,
+        };
+      }
+      if (toFormat === "html") {
+        onProgress(0.4);
+        const html = await docxToHtml(file);
+        onProgress(1.0);
+        const blob = new Blob([html], { type: "text/html" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+        };
+      }
+      if (toFormat === "txt") {
+        onProgress(0.4);
+        const txt = await docxToText(file);
+        onProgress(1.0);
+        const blob = new Blob([txt], { type: "text/plain" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+        };
+      }
     }
 
     // ── 3. Plain Text / HTML / Markdown Documents ──
     onProgress(0.3);
-    const textContent = await file.text();
+    const rawContent = await file.text();
+    const textContent =
+      ext === "html" || ext === "htm"
+        ? new DOMParser().parseFromString(rawContent, "text/html").body.textContent?.trim() ||
+          rawContent
+        : rawContent;
     onProgress(0.6);
+
+    if (toFormat === "docx") {
+      const { Document, Packer, Paragraph, TextRun } = await import("docx");
+      const paragraphs = textContent
+        .split(/\r?\n/)
+        .map((line) => new Paragraph({ children: [new TextRun({ text: line, size: 22 })] }));
+      const doc = new Document({ sections: [{ properties: {}, children: paragraphs }] });
+      const docxBlob = await Packer.toBlob(doc);
+      onProgress(1.0);
+      return {
+        url: URL.createObjectURL(docxBlob),
+        newSize: docxBlob.size,
+      };
+    }
 
     if (toFormat === "pdf") {
       const pdfBlob = await textToPdf(textContent, file.name);

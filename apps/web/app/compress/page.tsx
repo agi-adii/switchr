@@ -2,8 +2,9 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
 import { convertImage } from "@/lib/converters/image-converter";
@@ -67,6 +68,23 @@ const COMPRESS_FAQS = [
     answer: "No. Switchr has no daily quotas, credits, or file size limits. You can compress as many files as your device memory can handle.",
   },
 ];
+
+function CompressTabSync({
+  onSelectType,
+}: {
+  onSelectType: (t: "image" | "pdf") => void;
+}) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const tab = searchParams.get("tab") || searchParams.get("type");
+    if (tab === "pdf") {
+      onSelectType("pdf");
+    } else if (tab === "image") {
+      onSelectType("image");
+    }
+  }, [searchParams, onSelectType]);
+  return null;
+}
 
 export default function CompressPage() {
   const [activeType, setActiveType] = useState<"image" | "pdf">("image");
@@ -153,21 +171,34 @@ export default function CompressPage() {
 
   return (
     <div className="w-full max-w-3xl mx-auto py-8 px-4 sm:px-6">
+      <Suspense fallback={null}>
+        <CompressTabSync
+          onSelectType={(t) => {
+            setActiveType((prev) => {
+              if (prev !== t) {
+                setFile(null);
+                setResult(null);
+              }
+              return t;
+            });
+          }}
+        />
+      </Suspense>
       <Breadcrumbs items={[{ label: "Compress" }]} />
 
       <div className="text-center space-y-2 mb-8">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-bold mb-2">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 text-xs font-bold mb-2">
           <Minimize2 className="w-3.5 h-3.5" />
           Compression Lab
         </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#181A20]">
           Reduce File Size
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto">
+        <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
           Compress photos and PDF documents directly in your browser without sacrificing essential visual clarity.
         </p>
 
-        {/* Glassmorphic Pill Tab Switcher */}
+        {/* Pill Tab Switcher */}
         <div className="mt-6 flex justify-center">
           <GlassPillTabs
             activeTab={activeType}
@@ -179,40 +210,38 @@ export default function CompressPage() {
             layoutId="compressPageTab"
             tabs={[
               { id: "image", label: "Photos & Images", icon: <ImageIcon className="w-4 h-4 text-blue-500" /> },
-              { id: "pdf", label: "PDF Document", icon: <FileText className="w-4 h-4 text-red-500" /> },
+              { id: "pdf", label: "PDF Document", icon: <FileText className="w-4 h-4 text-[#EE5448]" /> },
             ]}
           />
         </div>
       </div>
 
-      <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden">
-        <div className="glass-specular" />
+      <div className="bg-white border border-slate-200/90 shadow-sm relative rounded-2xl p-6 sm:p-8 space-y-6 overflow-hidden">
         {/* File Select Area */}
         {!file ? (
           <label className="glass-dropzone rounded-2xl w-full aspect-[2.6/1] sm:aspect-[3.2/1] flex flex-col items-center justify-center p-6 cursor-pointer group">
-            <div className="glass-specular" />
             <input
               type="file"
               accept={activeType === "image" ? "image/*" : ".pdf,application/pdf"}
               onChange={handleFileSelect}
               className="hidden"
             />
-            <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 text-primary flex items-center justify-center mb-3 backdrop-blur-sm shadow-sm group-hover:scale-105 transition-transform">
-              <UploadCloud className="w-7 h-7" />
+            <div className="w-12 h-12 rounded-xl bg-[#EE5448] text-white flex items-center justify-center mb-3 shadow-sm group-hover:scale-105 transition-transform">
+              <UploadCloud className="w-6 h-6" />
             </div>
-            <p className="text-sm sm:text-base font-bold text-white">
+            <p className="text-sm sm:text-base font-bold text-[#181A20]">
               Drop your {activeType === "image" ? "IMAGE" : "PDF"} file here
             </p>
-            <p className="text-xs text-white/70 mt-1">
-              or <span className="text-primary font-semibold underline underline-offset-2">browse</span> to compress
+            <p className="text-xs text-slate-500 mt-1">
+              or <span className="text-[#EE5448] font-semibold underline underline-offset-2">browse</span> to compress
             </p>
           </label>
         ) : (
           <div className="space-y-6">
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-xs text-white">
+            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#181A20]">
               <div>
-                <p className="font-bold text-white truncate max-w-xs">{file.name}</p>
-                <p className="text-white/70 font-mono mt-0.5">
+                <p className="font-bold text-[#181A20] truncate max-w-xs">{file.name}</p>
+                <p className="text-slate-500 font-mono mt-0.5">
                   Original: {formatFileSize(file.size)}
                 </p>
               </div>
@@ -221,7 +250,7 @@ export default function CompressPage() {
                   setFile(null);
                   setResult(null);
                 }}
-                className="text-xs font-semibold text-white/70 hover:text-white cursor-pointer transition-colors"
+                className="text-xs font-semibold text-slate-500 hover:text-[#EE5448] cursor-pointer transition-colors"
               >
                 Change File
               </button>
@@ -230,10 +259,10 @@ export default function CompressPage() {
             {/* Quality Slider */}
             <div className="space-y-2">
               <div className="flex justify-between text-xs font-semibold">
-                <span className="text-white/80 flex items-center gap-1.5">
-                  <Sliders className="w-3.5 h-3.5" /> Compression Level:
+                <span className="text-slate-700 flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5 text-slate-500" /> Compression Level:
                 </span>
-                <span className="font-mono text-primary font-bold">{100 - quality}% Target Reduction</span>
+                <span className="font-mono text-[#EE5448] font-bold">{100 - quality}% Target Reduction</span>
               </div>
               <input
                 type="range"
@@ -241,9 +270,9 @@ export default function CompressPage() {
                 max="90"
                 value={quality}
                 onChange={(e) => setQuality(Number(e.target.value))}
-                className="w-full accent-primary cursor-pointer"
+                className="w-full accent-[#EE5448] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-white/60">
+              <div className="flex justify-between text-[10px] text-slate-500">
                 <span>Maximum Compression</span>
                 <span>Balanced</span>
                 <span>Best Quality</span>
@@ -253,7 +282,7 @@ export default function CompressPage() {
             <button
               onClick={handleCompress}
               disabled={isCompressing}
-              className="w-full py-3 px-4 bg-primary text-primary-foreground font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 px-4 bg-[#EE5448] text-white font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-[#dc4438] transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Minimize2 className="w-4 h-4" />
               {isCompressing ? "Compressing File..." : "Start Compression"}
@@ -261,28 +290,28 @@ export default function CompressPage() {
 
             {/* Results Comparison */}
             {result && (
-              <div className="p-6 rounded-2xl bg-green-500/15 border border-green-500/30 text-center space-y-4 backdrop-blur-md">
-                <div className="flex items-center justify-center gap-2 text-green-300 font-bold text-sm">
+              <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-4">
+                <div className="flex items-center justify-center gap-2 text-emerald-700 font-bold text-sm">
                   <CheckCircle2 className="w-5 h-5" />
                   <span>Compression Finished!</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 py-3 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-xs text-white">
+                <div className="grid grid-cols-3 gap-2 py-3 bg-white rounded-xl border border-emerald-200/80 text-xs text-[#181A20]">
                   <div>
-                    <span className="text-[10px] text-white/60 block">Original</span>
-                    <span className="font-mono font-bold text-white">
+                    <span className="text-[10px] text-slate-500 block">Original</span>
+                    <span className="font-mono font-bold text-[#181A20]">
                       {formatFileSize(file.size)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-white/60 block">Compressed</span>
-                    <span className="font-mono font-bold text-primary">
+                    <span className="text-[10px] text-slate-500 block">Compressed</span>
+                    <span className="font-mono font-bold text-[#EE5448]">
                       {formatFileSize(result.newSize)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-white/60 block">Saved</span>
-                    <span className="font-mono font-bold text-green-400">
+                    <span className="text-[10px] text-slate-500 block">Saved</span>
+                    <span className="font-mono font-bold text-emerald-600">
                       {result.saved}%
                     </span>
                   </div>
@@ -291,7 +320,7 @@ export default function CompressPage() {
                 <a
                   href={result.url}
                   download={`compressed-${file.name}`}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#189B6E] hover:bg-[#14835d] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
                 >
                   <Download className="w-4 h-4" />
                   Download Compressed File
@@ -304,48 +333,48 @@ export default function CompressPage() {
 
       {/* Media Transcoding Info Cards */}
       <div className="mt-8 space-y-3">
-        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+        <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
           Looking to optimize Audio or Video?
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <Link
             href="/convert/audio"
-            className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-white/25 hover:bg-white/10 transition-all flex items-center justify-between group block"
+            className="p-4 rounded-xl bg-white border border-slate-200/90 hover:border-slate-300 hover:shadow-md transition-all flex items-center justify-between group block shadow-xs"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-[#189B6E] text-white flex items-center justify-center shrink-0">
                 <Music className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">
+                <h4 className="text-xs font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors">
                   Audio Bitrate Optimizer
                 </h4>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-slate-500">
                   Transcode MP3, WAV, AAC with custom bitrates
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#EE5448] group-hover:translate-x-0.5 transition-transform" />
           </Link>
 
           <Link
             href="/convert/video"
-            className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-white/25 hover:bg-white/10 transition-all flex items-center justify-between group block"
+            className="p-4 rounded-xl bg-white border border-slate-200/90 hover:border-slate-300 hover:shadow-md transition-all flex items-center justify-between group block shadow-xs"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-violet-500/10 text-violet-400 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-lg bg-[#8B3DB8] text-white flex items-center justify-center shrink-0">
                 <Video className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">
+                <h4 className="text-xs font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors">
                   Video Converter &amp; WebM
                 </h4>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-slate-500">
                   Re-encode heavy clips to lightweight web formats
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#EE5448] group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </div>
       </div>
