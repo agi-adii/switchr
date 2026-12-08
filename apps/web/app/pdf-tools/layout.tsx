@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free PDF Tools Online - Convert, Merge, Split, Protect & Edit PDF",
+  title: "Free PDF Tools — Merge, Split, Compress & Lock",
   description:
     "Free in-browser PDF suite. Convert photos to PDF, extract high-res PNG/JPG images, password protect, unlock, and compress PDFs with 100% privacy and zero uploads.",
   keywords: [

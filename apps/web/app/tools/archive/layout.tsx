@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free ZIP Tool Online - Extract, Unzip & Create ZIP Files",
+  title: "Free Online ZIP Extractor & ZIP File Creator",
   description:
     "Extract and create ZIP and TAR archives directly in your browser. 100% private, client-side unzipping with zero cloud uploads and no software installation.",
   keywords: [

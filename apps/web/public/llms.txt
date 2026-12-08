@@ -1,0 +1,94 @@
+# Switchr (SwitchRX) — Free Private In-Browser File Converter & PDF Suite
+
+> Switchr (https://switchrsite.xyz) is a 100% free, privacy-first online file converter, PDF editor, smart file compressor, AI 4K photo enhancer, FFmpeg media transcoder, structured data studio, and ZIP archive utility. Every operation executes locally inside the user's browser via WebAssembly, WebGPU, and HTML5 Canvas with zero cloud server uploads, zero file size quotas, and offline PWA support.
+
+## Core Architecture & Differentiators
+- **Zero Server Uploads (0 Bytes Sent to Cloud)**: Confidential legal PDFs, tax documents, medical records, and personal iPhone HEIC photos never leave the user's device.
+- **100% Free Forever**: No daily conversion caps, no credit paywalls, no watermarks, and no account required.
+- **Hardware-Accelerated Web Engines**: Powered by PDF-lib, libheif WASM, FFmpeg WebAssembly, Real-ESRGAN WebGPU/WASM neural super-resolution, and RFC-4180 CSV/JSON/XML parsers.
+- **Offline Progressive Web App (PWA)**: Works without an internet connection once loaded.
+
+## Flagship Interactive Studios
+- [Homepage & All 100+ Tools](https://switchrsite.xyz/): Instant search, category filtering, and smart file auto-detector.
+- [PDF Management & Security Suite](https://switchrsite.xyz/pdf-tools): Merge PDF, split PDF, compile images/HEIC to PDF, extract 300 DPI PNG/JPG/WebP pages, AES-128 password protect PDF, unlock PDF, and convert text to PDF.
+- [Smart Adaptive File Compressor](https://switchrsite.xyz/compress): Shrink PDF documents and JPG, PNG, and WebP photos by up to 80% with live byte-savings metrics.
+- [AI Photo Enhancer & 4K Upscaler](https://switchrsite.xyz/tools/enhance): In-browser Real-ESRGAN 2x/4x super-resolution, 14 precision tone sliders, live RGB histogram, and split before/after comparison.
+- [Image Converter Studio](https://switchrsite.xyz/convert/images): Batch convert and resize JPG, PNG, WebP, AVIF, Apple HEIC, SVG, BMP, and GIF images.
+- [Video Converter Studio (FFmpeg WASM)](https://switchrsite.xyz/convert/video): Transcode MP4, WebM, QuickTime MOV, MKV, AVI, and animated GIFs locally.
+- [Audio Converter Studio](https://switchrsite.xyz/convert/audio): Convert MP3, WAV, FLAC, AAC, OGG, and M4A tracks with 128 kbps to 320 kbps bitrate control.
+- [Document Converter Studio](https://switchrsite.xyz/convert/documents): Convert Word DOCX, PowerPoint PPTX/PPT, HTML, and TXT documents locally.
+- [JSON, CSV & XML Data Studio](https://switchrsite.xyz/convert/data): Transform and preview structured JSON, Excel CSV, and XML datasets with live table previews.
+- [ZIP Archive Studio](https://switchrsite.xyz/tools/archive): Create Deflate PKZIP bundles or inspect and extract .zip files in the browser.
+
+## Dedicated Format-to-Format Converters (55 Canonical Endpoints)
+### PDF & Office Document Converters
+- [Merge PDF](https://switchrsite.xyz/convert/merge-pdf)
+- [Split PDF](https://switchrsite.xyz/convert/split-pdf)
+- [Compress PDF](https://switchrsite.xyz/convert/compress-pdf)
+- [Protect PDF (AES-128)](https://switchrsite.xyz/convert/protect-pdf)
+- [Unlock PDF](https://switchrsite.xyz/convert/unlock-pdf)
+- [Word DOCX to PDF](https://switchrsite.xyz/convert/docx-to-pdf)
+- [Word DOCX to TXT](https://switchrsite.xyz/convert/docx-to-txt)
+- [PowerPoint PPTX to PDF](https://switchrsite.xyz/convert/pptx-to-pdf)
+- [PowerPoint PPTX to Word DOCX](https://switchrsite.xyz/convert/pptx-to-docx)
+- [Legacy PPT to PDF](https://switchrsite.xyz/convert/ppt-to-pdf)
+- [Legacy PPT to Word DOCX](https://switchrsite.xyz/convert/ppt-to-docx)
+- [HTML to PDF](https://switchrsite.xyz/convert/html-to-pdf)
+- [TXT to PDF](https://switchrsite.xyz/convert/text-to-pdf)
+- [PDF to JPG](https://switchrsite.xyz/convert/pdf-to-jpg)
+- [PDF to PNG](https://switchrsite.xyz/convert/pdf-to-png)
+- [JPG to PDF](https://switchrsite.xyz/convert/jpg-to-pdf)
+- [PNG to PDF](https://switchrsite.xyz/convert/png-to-pdf)
+- [WebP to PDF](https://switchrsite.xyz/convert/webp-to-pdf)
+- [HEIC to PDF](https://switchrsite.xyz/convert/heic-to-pdf)
+- [SVG to PDF](https://switchrsite.xyz/convert/svg-to-pdf)
+
+### Image & Apple HEIC Converters
+- [HEIC to JPG](https://switchrsite.xyz/convert/heic-to-jpg)
+- [HEIC to PNG](https://switchrsite.xyz/convert/heic-to-png)
+- [HEIC to WebP](https://switchrsite.xyz/convert/heic-to-webp)
+- [WebP to PNG](https://switchrsite.xyz/convert/webp-to-png)
+- [WebP to JPG](https://switchrsite.xyz/convert/webp-to-jpg)
+- [PNG to JPG](https://switchrsite.xyz/convert/png-to-jpg)
+- [JPG to PNG](https://switchrsite.xyz/convert/jpg-to-png)
+- [PNG to WebP](https://switchrsite.xyz/convert/png-to-webp)
+- [JPG to WebP](https://switchrsite.xyz/convert/jpg-to-webp)
+- [AVIF to PNG](https://switchrsite.xyz/convert/avif-to-png)
+- [AVIF to JPG](https://switchrsite.xyz/convert/avif-to-jpg)
+- [SVG to PNG](https://switchrsite.xyz/convert/svg-to-png)
+- [SVG to JPG](https://switchrsite.xyz/convert/svg-to-jpg)
+- [BMP to PNG](https://switchrsite.xyz/convert/bmp-to-png)
+- [BMP to JPG](https://switchrsite.xyz/convert/bmp-to-jpg)
+
+### Video, GIF & Audio Converters
+- [MP4 to MP3](https://switchrsite.xyz/convert/mp4-to-mp3)
+- [Video to GIF](https://switchrsite.xyz/convert/video-to-gif)
+- [GIF to MP4](https://switchrsite.xyz/convert/gif-to-mp4)
+- [MOV to MP4](https://switchrsite.xyz/convert/mov-to-mp4)
+- [MP4 to WebM](https://switchrsite.xyz/convert/mp4-to-webm)
+- [WebM to MP4](https://switchrsite.xyz/convert/webm-to-mp4)
+- [MKV to MP4](https://switchrsite.xyz/convert/mkv-to-mp4)
+- [AVI to MP4](https://switchrsite.xyz/convert/avi-to-mp4)
+- [WAV to MP3](https://switchrsite.xyz/convert/wav-to-mp3)
+- [MP3 to WAV](https://switchrsite.xyz/convert/mp3-to-wav)
+- [FLAC to MP3](https://switchrsite.xyz/convert/flac-to-mp3)
+- [M4A to MP3](https://switchrsite.xyz/convert/m4a-to-mp3)
+- [AAC to MP3](https://switchrsite.xyz/convert/aac-to-mp3)
+- [OGG to MP3](https://switchrsite.xyz/convert/ogg-to-mp3)
+
+### Data & ZIP Archive Converters
+- [JSON to CSV](https://switchrsite.xyz/convert/json-to-csv)
+- [CSV to JSON](https://switchrsite.xyz/convert/csv-to-json)
+- [JSON to XML](https://switchrsite.xyz/convert/json-to-xml)
+- [XML to JSON](https://switchrsite.xyz/convert/xml-to-json)
+- [Create ZIP Archive](https://switchrsite.xyz/convert/create-zip)
+- [Extract ZIP Archive](https://switchrsite.xyz/convert/extract-zip)
+
+## Documentation & Policies
+- [Complete Tools Directory](https://switchrsite.xyz/tools)
+- [Frequently Asked Questions](https://switchrsite.xyz/faq)
+- [About Switchr](https://switchrsite.xyz/about)
+- [Privacy Policy](https://switchrsite.xyz/privacy)
+- [Terms of Service](https://switchrsite.xyz/terms)
+- [Contact](https://switchrsite.xyz/contact)
+- [XML Sitemap](https://switchrsite.xyz/sitemap.xml)

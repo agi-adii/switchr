@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "All In-Browser File Tools & PDF Utilities Directory",
+  title: "100+ Free Online File & PDF Tools Directory",
   description:
     "Explore Switchr's suite of free, client-side tools: AI photo enhancer, PDF editor, smart compression, archive unpacker, and multi-format converters.",
   keywords: [

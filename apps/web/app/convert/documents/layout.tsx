@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free Document Converter Online - PDF, DOCX, PPTX, TXT",
+  title: "Free Document Converter — DOCX, PPTX, PDF, TXT",
   description:
     "Convert documents quickly and securely without data leaks. Fast, free in-browser conversion between PDF, Word DOCX, PowerPoint PPTX, and text formats.",
   keywords: [

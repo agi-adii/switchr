@@ -50,7 +50,7 @@ const TOOL_GROUPS = [
       { name: "Audio Converter", desc: "Convert MP3, WAV, AAC, and more", href: "/convert/audio", icon: Music, iconBg: "#189B6E" },
       { name: "Video Converter", desc: "Convert MP4, WebM, MOV, and MKV", href: "/convert/video", icon: Video, iconBg: "#8B3DB8" },
       { name: "Video to MP3", desc: "Extract audio sound from video clips", href: "/convert/mp4-to-mp3", icon: Music, iconBg: "#0284C7" },
-      { name: "Video to GIF", desc: "Make short animated GIF loops", href: "/convert/mp4-to-gif", icon: Video, iconBg: "#E11D48" },
+      { name: "Video to GIF", desc: "Make short animated GIF loops", href: "/convert/video-to-gif", icon: Video, iconBg: "#E11D48" },
     ],
   },
   {
@@ -67,7 +67,7 @@ const TOOL_GROUPS = [
     tools: [
       { name: "JSON to CSV", desc: "Convert JSON array to spreadsheet rows", href: "/convert/json-to-csv", icon: FileCode, iconBg: "#1D7D44" },
       { name: "CSV to JSON", desc: "Convert spreadsheet tables to JSON", href: "/convert/csv-to-json", icon: FileCode, iconBg: "#2E67C8" },
-      { name: "XML Converter", desc: "Convert XML structure into clean JSON", href: "/convert/data", icon: FileCode, iconBg: "#7C3AED" },
+      { name: "XML Converter", desc: "Convert XML structure into clean JSON", href: "/convert/xml-to-json", icon: FileCode, iconBg: "#7C3AED" },
     ],
   },
 ];
@@ -142,13 +142,13 @@ export default function ToolsDirectoryPage() {
       <Breadcrumbs items={[{ label: "Tools" }]} />
 
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="text-center space-y-2 mb-10"
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
+          initial={false}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.4, delay: 0.06 }}
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-[#EE5448] text-xs font-bold mb-2 shadow-xs"
@@ -169,7 +169,7 @@ export default function ToolsDirectoryPage() {
           <motion.div
             key={group.category}
             variants={groupVariants}
-            initial="hidden"
+            initial={false}
             whileInView="show"
             viewport={{ once: true, margin: "-50px" }}
             transition={{ delay: gi * 0.04 }}
@@ -192,7 +192,7 @@ export default function ToolsDirectoryPage() {
             <motion.div
               className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
               variants={containerVariants}
-              initial="hidden"
+              initial={false}
               whileInView="show"
               viewport={{ once: true, margin: "-30px" }}
             >

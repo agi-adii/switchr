@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free Data Converter Online - JSON to CSV, CSV to JSON, XML",
+  title: "Free JSON, CSV & XML Converter Online",
   description:
     "Instantly convert and beautify structured data formats between JSON, CSV, and XML in your browser. 100% private with RFC 4180 parsing and zero server uploads.",
   keywords: [

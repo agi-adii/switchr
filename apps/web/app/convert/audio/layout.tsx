@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free Audio Converter Online - MP3, WAV, FLAC, OGG, AAC",
+  title: "Free Audio Converter — MP3, WAV, FLAC, AAC, OGG",
   description:
     "Convert audio files with studio fidelity directly in your browser. Convert WAV to MP3, MP3 to WAV, FLAC to MP3, and customize bitrates with zero uploads.",
   keywords: [

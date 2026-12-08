@@ -17,8 +17,9 @@ import {
   presentationToPdf,
   presentationToDocx,
   docxToPdf,
+  docxToText,
 } from "@/lib/converters/presentation-converter";
-import { jsonToCsv, csvToJson } from "@/lib/converters/data-converter";
+import { jsonToCsv, csvToJson, jsonToXml, xmlToJson } from "@/lib/converters/data-converter";
 import { loadFfmpeg, convertFile } from "@/lib/ffmpeg";
 import { convertVideoToGif } from "@/lib/converters/video-gif-converter";
 import { PseoConversionPair, getRelatedPseoPairs } from "@/lib/pseo-registry";
@@ -91,7 +92,11 @@ export function PseoConverterClient({ pair }: Props) {
   const isMultiFileTool =
     pair.slug === "merge-pdf" ||
     pair.slug === "create-zip" ||
-    pair.slug === "jpg-to-pdf";
+    pair.slug === "jpg-to-pdf" ||
+    pair.slug === "png-to-pdf" ||
+    pair.slug === "webp-to-pdf" ||
+    pair.slug === "heic-to-pdf" ||
+    pair.slug === "svg-to-pdf";
 
   const handleConvertMultiple = async (
     files: File[],
@@ -172,7 +177,7 @@ export function PseoConverterClient({ pair }: Props) {
       };
     }
 
-    if (pair.slug === "csv-to-json" || toFormat.toLowerCase() === "json") {
+    if (pair.slug === "csv-to-json" || (ext === "csv" && toFormat.toLowerCase() === "json")) {
       const text = await file.text();
       onProgress(0.5);
       const jsonArr = csvToJson(text);
@@ -184,6 +189,63 @@ export function PseoConverterClient({ pair }: Props) {
         url: URL.createObjectURL(blob),
         newSize: blob.size,
         downloadName: `${cleanBase}.json`,
+      };
+    }
+
+    if (pair.slug === "json-to-xml" || (ext === "json" && toFormat.toLowerCase() === "xml")) {
+      const text = await file.text();
+      onProgress(0.5);
+      const xmlStr = jsonToXml(text);
+      onProgress(1.0);
+      const blob = new Blob([xmlStr], { type: "application/xml;charset=utf-8;" });
+      return {
+        url: URL.createObjectURL(blob),
+        newSize: blob.size,
+        downloadName: `${cleanBase}.xml`,
+      };
+    }
+
+    if (pair.slug === "xml-to-json" || (ext === "xml" && toFormat.toLowerCase() === "json")) {
+      const text = await file.text();
+      onProgress(0.5);
+      const parsed = xmlToJson(text);
+      onProgress(1.0);
+      const blob = new Blob([JSON.stringify(parsed, null, 2)], {
+        type: "application/json;charset=utf-8;",
+      });
+      return {
+        url: URL.createObjectURL(blob),
+        newSize: blob.size,
+        downloadName: `${cleanBase}.json`,
+      };
+    }
+
+    if (pair.slug === "docx-to-txt" || (isDocx && toFormat.toLowerCase() === "txt")) {
+      onProgress(0.4);
+      const txt = await docxToText(file);
+      onProgress(1.0);
+      const blob = new Blob([txt], { type: "text/plain;charset=utf-8;" });
+      return {
+        url: URL.createObjectURL(blob),
+        newSize: blob.size,
+        downloadName: `${cleanBase}.txt`,
+      };
+    }
+
+    if (pair.slug === "html-to-pdf" || ((ext === "html" || ext === "htm") && toFormat.toLowerCase() === "pdf")) {
+      const { textToPdf } = await import("@/lib/converters/pdf-tools");
+      onProgress(0.35);
+      const rawHtml = await file.text();
+      const plain =
+        new DOMParser().parseFromString(rawHtml, "text/html").body.textContent?.trim() ||
+        rawHtml;
+      onProgress(0.75);
+      const pdfBlob = await textToPdf(plain, cleanBase);
+      onProgress(1.0);
+      return {
+        url: URL.createObjectURL(pdfBlob),
+        newSize: pdfBlob.size,
+        downloadName: `${cleanBase}.pdf`,
       };
     }
 
@@ -761,6 +823,7 @@ export function PseoConverterClient({ pair }: Props) {
           title={`${pair.fromFormat} to ${pair.toFormat} Converter`}
           description={`Convert ${pair.fromFormat} files directly into ${pair.toFormat} format.`}
           breadcrumbs={[]}
+          hideHeader
           accept={pair.accept}
           recommendedFormats={pair.recommendedFormats}
           moreFormats={pair.moreFormats}

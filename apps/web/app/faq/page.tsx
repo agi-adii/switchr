@@ -5,7 +5,7 @@ import { HelpCircle, ShieldCheck, Zap, HardDrive, Wifi, Layers, Lock } from "luc
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Frequently Asked Questions (FAQ) | Switchr",
+  title: "Frequently Asked Questions (FAQ)",
   description:
     "Everything you need to know about Switchr: zero server uploads, privacy architecture, supported formats, file limits, and offline capability.",
   alternates: {

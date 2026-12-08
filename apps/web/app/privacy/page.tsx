@@ -4,7 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ShieldCheck, Lock, EyeOff, Server, HardDrive, CheckCircle2 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Switchr",
+  title: "Privacy Policy — Zero Server Uploads",
   description:
     "Learn how Switchr protects your privacy. 100% client-side file conversion with zero server uploads, no cookies, and no tracking.",
   alternates: {

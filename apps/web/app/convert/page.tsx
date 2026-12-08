@@ -2,8 +2,9 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { useState, useMemo } from "react";
+import { Suspense, useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
 import {
@@ -1249,6 +1250,17 @@ const CONVERT_FAQS = [
   },
 ];
 
+function ConvertSearchSync({ onQuery }: { onQuery: (q: string) => void }) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q !== null) {
+      onQuery(q);
+    }
+  }, [searchParams, onQuery]);
+  return null;
+}
+
 export default function ConvertHubPage() {
   const [selectedSuiteCategory, setSelectedSuiteCategory] = useState<SuiteCategory>("all");
   const [selectedConvCategory, setSelectedConvCategory] = useState<string>("all");
@@ -1279,19 +1291,22 @@ export default function ConvertHubPage() {
 
   return (
     <div className="w-full max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-16">
+      <Suspense fallback={null}>
+        <ConvertSearchSync onQuery={setSearchQuery} />
+      </Suspense>
       {/* ── Top Section: Popular Conversions (Targeted 1-Click Converters) ── */}
       <section id="popular-conversions" className="space-y-8">
         <Breadcrumbs items={[{ label: "Convert" }]} />
 
         {/* Page Header */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: smoothEase }}
           className="text-center space-y-3 mb-8"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={false}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.4, delay: 0.05 }}
             className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-[#EE5448] text-xs font-bold mb-1 shadow-xs"

@@ -13,7 +13,7 @@ function GithubIcon({ className = "w-5 h-5" }: { className?: string }) {
 }
 
 export const metadata: Metadata = {
-  title: "Contact Us | Switchr",
+  title: "Contact & Format Requests",
   description:
     "Get in touch with the Switchr team. Report issues, request new file format converters, or view our open source repository.",
   alternates: {

@@ -9,16 +9,16 @@ export function PageMotionWrapper({ children }: { children: ReactNode }) {
   const reduceMotion = useReducedMotion();
 
   if (reduceMotion) {
-    return <>{children}</>;
+    return <div className="w-full flex-1 flex flex-col relative z-10">{children}</div>;
   }
 
   return (
     <motion.div
       key={pathname}
-      initial={{ opacity: 0, y: 8 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.28,
+        duration: 0.2,
         ease: [0.16, 1, 0.3, 1],
       }}
       className="w-full flex-1 flex flex-col relative z-10"

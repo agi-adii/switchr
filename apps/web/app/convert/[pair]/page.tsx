@@ -95,9 +95,13 @@ export default async function PseoConverterPage({ params }: PageProps) {
     "@type": "WebApplication",
     "name": `${config.fromFormat} to ${config.toFormat} Converter - Switchr`,
     "url": pageUrl,
-    "applicationCategory": "MultimediaApplication",
-    "operatingSystem": "All (Web Browser, Chrome, Safari, Edge, Firefox)",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "All (Web Browser, Chrome, Safari, Edge, Firefox, Android, iOS)",
     "description": config.metaDescription,
+    "isAccessibleForFree": true,
+    "publisher": {
+      "@id": `${SITE_URL}/#organization`,
+    },
     "browserRequirements": "Requires JavaScript. HTML5 Canvas & WebAssembly support.",
     "offers": {
       "@type": "Offer",

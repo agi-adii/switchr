@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "About Switchr - 100% Private, Client-Side File Conversion",
+  title: "About Switchr — 100% Private Browser File Tools",
   description:
     "Learn how Switchr uses WebAssembly, Web Workers, and modern browser standards to deliver instant, secure, zero-server file conversions.",
   keywords: [

@@ -224,13 +224,31 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     href: "/convert/jpg-to-pdf",
   },
   {
+    id: "png-to-pdf",
+    title: "PNG to PDF",
+    desc: "Compile transparent or lossless PNG graphics into crisp A4 PDF pages.",
+    categories: ["convert", "image", "organize"],
+    color: "#E6A825",
+    icon: FileImage,
+    href: "/convert/png-to-pdf",
+  },
+  {
+    id: "webp-to-pdf",
+    title: "WebP to PDF",
+    desc: "Convert Google WebP screenshots and graphics into printable PDF documents.",
+    categories: ["convert", "image", "organize"],
+    color: "#8B3DB8",
+    icon: FileImage,
+    href: "/convert/webp-to-pdf",
+  },
+  {
     id: "heic-to-pdf",
     title: "HEIC to PDF",
     desc: "Compile Apple iPhone HEIC and HEIF photos directly into PDF pages.",
     categories: ["convert", "image", "organize"],
     color: "#E6A825",
     icon: Smartphone,
-    href: "/convert/images?from=heic&to=pdf",
+    href: "/convert/heic-to-pdf",
   },
   {
     id: "svg-to-pdf",
@@ -239,7 +257,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["convert", "image"],
     color: "#0EA5E9",
     icon: FileCode,
-    href: "/convert/images?from=svg&to=pdf",
+    href: "/convert/svg-to-pdf",
   },
   {
     id: "text-to-pdf",
@@ -332,7 +350,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["image", "optimize"],
     color: "#E6A825",
     icon: Smartphone,
-    href: "/convert/images?from=heic&to=webp",
+    href: "/convert/heic-to-webp",
   },
   {
     id: "webp-to-png",
@@ -368,7 +386,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["image"],
     color: "#0EA5E9",
     icon: Image,
-    href: "/convert/images?from=jpg&to=png",
+    href: "/convert/jpg-to-png",
   },
   {
     id: "jpg-to-webp",
@@ -422,7 +440,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["image"],
     color: "#0EA5E9",
     icon: FileCode,
-    href: "/convert/images?from=svg&to=jpg",
+    href: "/convert/svg-to-jpg",
   },
   {
     id: "svg-to-webp",
@@ -440,7 +458,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["image"],
     color: "#2E67C8",
     icon: Image,
-    href: "/convert/images?from=bmp&to=png",
+    href: "/convert/bmp-to-png",
   },
   {
     id: "bmp-to-jpg",
@@ -449,7 +467,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["image"],
     color: "#2E67C8",
     icon: Image,
-    href: "/convert/images?from=bmp&to=jpg",
+    href: "/convert/bmp-to-jpg",
   },
   {
     id: "bmp-to-webp",
@@ -554,13 +572,22 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     href: "/convert/documents?from=ppt&to=txt",
   },
   {
+    id: "docx-to-txt",
+    title: "Word to TXT",
+    desc: "Extract clean plain text from Word DOCX manuscripts and reports.",
+    categories: ["document"],
+    color: "#2E67C8",
+    icon: FileText,
+    href: "/convert/docx-to-txt",
+  },
+  {
     id: "html-to-pdf",
     title: "HTML to PDF",
     desc: "Render HTML web pages and markup files into printable PDF documents.",
     categories: ["convert", "document"],
     color: "#2E67C8",
     icon: Code2,
-    href: "/convert/documents?from=html&to=pdf",
+    href: "/convert/html-to-pdf",
   },
   {
     id: "html-to-txt",
@@ -635,7 +662,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["video"],
     color: "#E11D48",
     icon: Video,
-    href: "/convert/video?from=webm&to=mp4",
+    href: "/convert/webm-to-mp4",
   },
   {
     id: "mov-to-mp4",
@@ -680,7 +707,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["video"],
     color: "#E11D48",
     icon: Video,
-    href: "/convert/video?from=mkv&to=mp4",
+    href: "/convert/mkv-to-mp4",
   },
   {
     id: "mkv-to-webm",
@@ -707,7 +734,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["video"],
     color: "#E11D48",
     icon: Video,
-    href: "/convert/video?from=avi&to=mp4",
+    href: "/convert/avi-to-mp4",
   },
   {
     id: "avi-to-webm",
@@ -800,7 +827,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["audio", "optimize"],
     color: "#0284C7",
     icon: Music,
-    href: "/convert/audio?from=flac&to=mp3",
+    href: "/convert/flac-to-mp3",
   },
   {
     id: "flac-to-wav",
@@ -818,7 +845,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["audio"],
     color: "#0284C7",
     icon: Music,
-    href: "/convert/audio?from=m4a&to=mp3",
+    href: "/convert/m4a-to-mp3",
   },
   {
     id: "aac-to-mp3",
@@ -827,7 +854,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["audio"],
     color: "#0284C7",
     icon: Music,
-    href: "/convert/audio?from=aac&to=mp3",
+    href: "/convert/aac-to-mp3",
   },
   {
     id: "ogg-to-mp3",
@@ -836,7 +863,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["audio"],
     color: "#0284C7",
     icon: Music,
-    href: "/convert/audio?from=ogg&to=mp3",
+    href: "/convert/ogg-to-mp3",
   },
   {
     id: "mp3-to-aac",
@@ -902,7 +929,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["data"],
     color: "#1D7D44",
     icon: Code2,
-    href: "/convert/data?from=json&to=xml",
+    href: "/convert/json-to-xml",
   },
   {
     id: "xml-to-json",
@@ -911,7 +938,7 @@ export const TOOLS_CATALOG: CatalogToolItem[] = [
     categories: ["data"],
     color: "#1D7D44",
     icon: FileCode,
-    href: "/convert/data?from=xml&to=json",
+    href: "/convert/xml-to-json",
   },
   {
     id: "archive-studio",

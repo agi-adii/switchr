@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free Image Converter Online - WebP, PNG, JPG, HEIC, AVIF",
+  title: "Free Image Converter — HEIC, WebP, PNG, JPG",
   description:
     "Convert images online in seconds. Convert WebP to PNG, HEIC to JPG, PNG to SVG, and AVIF locally without uploading images to any server. 100% free.",
   keywords: [

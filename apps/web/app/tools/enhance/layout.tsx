@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "AI Photo Enhancer & 4K Upscaler Online Free (Real-ESRGAN)",
+  title: "Free AI Photo Enhancer & 4K Image Upscaler",
   description:
     "Enhance photo quality, unblur images, reduce noise, and upscale resolution to 4K online. 100% private in-browser AI with Real-ESRGAN & WebGPU, zero uploads.",
   keywords: [

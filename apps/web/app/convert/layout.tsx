@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SITE_URL, getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Online File Converter - Convert Images, Videos, Audio & Docs Free",
+  title: "Free Online File Converter (PDF, Image, Video)",
   description:
     "Batch convert files online directly in your browser. Fast, 100% free format transformation with complete privacy and zero server uploads.",
   keywords: [

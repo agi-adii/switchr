@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Upload,
   ShieldCheck,
@@ -23,6 +23,7 @@ import {
   Download,
   History,
   Lock,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -35,14 +36,16 @@ import {
   TOOL_CATEGORIES,
   type ToolCategoryId,
 } from "@/lib/tools-catalog";
+import { PSEO_PAIRS } from "@/lib/pseo-registry";
+import { HomepageJsonLd } from "@/components/seo/json-ld";
 
 const SUPPORTED_FORMAT_PILLS: Array<{ ext: string; href: string }> = [
   { ext: "PDF", href: "/pdf-tools" },
   { ext: "DOCX", href: "/convert/docx-to-pdf" },
   { ext: "PPTX", href: "/convert/pptx-to-pdf" },
   { ext: "PPT", href: "/convert/ppt-to-pdf" },
-  { ext: "TXT", href: "/pdf-tools?tab=text" },
-  { ext: "HTML", href: "/convert/documents?from=html&to=pdf" },
+  { ext: "TXT", href: "/convert/text-to-pdf" },
+  { ext: "HTML", href: "/convert/html-to-pdf" },
   { ext: "JPG", href: "/convert/jpg-to-pdf" },
   { ext: "PNG", href: "/convert/png-to-webp" },
   { ext: "WEBP", href: "/convert/webp-to-png" },
@@ -50,23 +53,67 @@ const SUPPORTED_FORMAT_PILLS: Array<{ ext: string; href: string }> = [
   { ext: "HEIC", href: "/convert/heic-to-jpg" },
   { ext: "SVG", href: "/convert/svg-to-png" },
   { ext: "GIF", href: "/convert/gif-to-mp4" },
-  { ext: "BMP", href: "/convert/images?from=bmp&to=png" },
+  { ext: "BMP", href: "/convert/bmp-to-png" },
   { ext: "MP4", href: "/convert/mp4-to-webm" },
-  { ext: "WEBM", href: "/convert/video?from=webm&to=mp4" },
+  { ext: "WEBM", href: "/convert/webm-to-mp4" },
   { ext: "MOV", href: "/convert/mov-to-mp4" },
-  { ext: "MKV", href: "/convert/video?from=mkv&to=mp4" },
-  { ext: "AVI", href: "/convert/video?from=avi&to=mp4" },
+  { ext: "MKV", href: "/convert/mkv-to-mp4" },
+  { ext: "AVI", href: "/convert/avi-to-mp4" },
   { ext: "MP3", href: "/convert/mp3-to-wav" },
   { ext: "WAV", href: "/convert/wav-to-mp3" },
-  { ext: "FLAC", href: "/convert/audio?from=flac&to=mp3" },
-  { ext: "AAC", href: "/convert/audio?from=aac&to=mp3" },
-  { ext: "OGG", href: "/convert/audio?from=ogg&to=mp3" },
-  { ext: "M4A", href: "/convert/audio?from=m4a&to=mp3" },
+  { ext: "FLAC", href: "/convert/flac-to-mp3" },
+  { ext: "AAC", href: "/convert/aac-to-mp3" },
+  { ext: "OGG", href: "/convert/ogg-to-mp3" },
+  { ext: "M4A", href: "/convert/m4a-to-mp3" },
   { ext: "JSON", href: "/convert/json-to-csv" },
   { ext: "CSV", href: "/convert/csv-to-json" },
-  { ext: "XML", href: "/convert/data?from=xml&to=json" },
+  { ext: "XML", href: "/convert/xml-to-json" },
   { ext: "ZIP", href: "/tools/archive" },
 ];
+
+const HOME_FAQS = [
+  {
+    question: "Is Switchr completely free with no file limits or watermarks?",
+    answer:
+      "Yes. Every PDF, image, AI photo enhancer, video, audio, document, data, and ZIP archive tool on Switchr is 100% free forever with zero daily conversion limits, zero watermarks, and no mandatory sign-up.",
+  },
+  {
+    question: "Are my confidential PDFs and personal photos uploaded to a cloud server?",
+    answer:
+      "Never. Switchr runs 100% client-side inside your browser using WebAssembly, WebGPU, and HTML5 Canvas. Zero bytes of your contracts, financial statements, medical records, or family photos ever leave your device.",
+  },
+  {
+    question: "How do I convert iPhone HEIC photos to JPG, PNG, or PDF on Windows?",
+    answer:
+      "Open the HEIC to JPG, HEIC to PNG, or HEIC to PDF converter on Switchr and drop your .heic files in. Our embedded libheif WebAssembly decoder converts Apple iPhone photos directly in your browser without paid codecs.",
+  },
+  {
+    question: "Can Switchr merge, split, compress, and password-protect PDF files offline?",
+    answer:
+      "Yes. Switchr installs as an offline-capable Progressive Web App (PWA). Once loaded, you can merge PDFs, split pages, shrink PDF size, apply AES-128 encryption, or unlock restricted PDFs even without an internet connection.",
+  },
+  {
+    question: "How does the AI Photo Enhancer upscale blurry images up to 4K?",
+    answer:
+      "Switchr executes Real-ESRGAN neural super-resolution models locally via WebGPU and WebAssembly, upscaling low-resolution images by 2x or 4x while providing 14 tone sliders and a live RGB histogram.",
+  },
+  {
+    question: "Which video, audio, document, and data formats does Switchr support?",
+    answer:
+      "Switchr supports 29+ core formats and 100+ tools across PDF, DOCX, PPTX, PPT, HTML, TXT, JPG, PNG, WebP, AVIF, HEIC, SVG, GIF, BMP, MP4, WebM, MOV, MKV, AVI, MP3, WAV, FLAC, AAC, OGG, M4A, JSON, CSV, XML, and ZIP.",
+  },
+];
+
+function HomeSearchSync({ onQuery }: { onQuery: (q: string) => void }) {
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q !== null) {
+      onQuery(q);
+    }
+  }, [searchParams, onQuery]);
+  return null;
+}
 
 const FLAGSHIP_STUDIOS = [
   {
@@ -259,6 +306,17 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-12 pb-20 sm:px-6 lg:px-8 space-y-16">
+      <Suspense fallback={null}>
+        <HomeSearchSync onQuery={setSearchQuery} />
+      </Suspense>
+      <HomepageJsonLd
+        tools={TOOLS_CATALOG.map((t) => ({
+          name: t.title,
+          url: t.href,
+          description: t.desc,
+        }))}
+        faqs={HOME_FAQS}
+      />
       {/* ── 1. Hero Section + Instant Search + Category Filter Pills ── */}
       <div>
         <div className="mx-auto max-w-4xl text-center">
@@ -755,6 +813,144 @@ export default function HomePage() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* ── 7. Editorial Guide & Local WebAssembly vs Cloud Comparison ── */}
+      <section
+        aria-label="Why choose Switchr local WebAssembly file converter"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      >
+        <article className="lg:col-span-6 rounded-xl border border-slate-200/90 bg-white p-6 sm:p-7 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#189B6E]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#189B6E]">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Privacy-First Browser Architecture
+          </div>
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#181A20]">
+            The Fastest Free Online File Converter &amp; PDF Suite—With Zero Cloud Uploads
+          </h2>
+          <p className="text-xs sm:text-sm leading-relaxed text-slate-600">
+            Traditional online file converters upload your sensitive legal PDFs, tax statements, iPhone HEIC photos, and proprietary spreadsheets to remote servers where files sit in queues and cloud buckets. <strong>Switchr (SwitchRX)</strong> eliminates that risk completely by running industrial-grade codecs—including <strong>FFmpeg WebAssembly</strong>, <strong>libheif</strong>, <strong>PDF-lib</strong>, and <strong>Real-ESRGAN WebGPU</strong>—directly inside your browser&apos;s local memory sandbox.
+          </p>
+          <p className="text-xs sm:text-sm leading-relaxed text-slate-600">
+            Whether you need to <Link href="/convert/merge-pdf" className="font-semibold text-[#EE5448] hover:underline">merge and split PDF documents</Link>, <Link href="/compress" className="font-semibold text-[#EE5448] hover:underline">compress PDFs and images by up to 80%</Link>, <Link href="/convert/heic-to-jpg" className="font-semibold text-[#EE5448] hover:underline">convert iPhone HEIC photos to JPG or PDF</Link>, <Link href="/tools/enhance" className="font-semibold text-[#EE5448] hover:underline">upscale blurry images to 4K with AI</Link>, or <Link href="/convert/mp4-to-mp3" className="font-semibold text-[#EE5448] hover:underline">extract 320 kbps MP3 audio from video</Link>, processing starts in milliseconds with zero bandwidth overhead.
+          </p>
+        </article>
+
+        <div className="lg:col-span-6 rounded-xl border border-slate-200/90 bg-white p-6 sm:p-7 shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-x-auto">
+          <h3 className="text-base sm:text-lg font-extrabold text-[#181A20] mb-3">
+            Switchr Local WebAssembly vs. Cloud Converters
+          </h3>
+          <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500">
+                <th className="py-2.5 pr-3 font-bold">Capability</th>
+                <th className="py-2.5 px-3 font-bold text-[#189B6E]">Switchr (In-Browser)</th>
+                <th className="py-2.5 pl-3 font-bold text-slate-400">Legacy Cloud Sites</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td className="py-2.5 pr-3 font-semibold text-[#181A20]">Data Privacy</td>
+                <td className="py-2.5 px-3 font-semibold text-[#189B6E]">0 bytes uploaded (100% local)</td>
+                <td className="py-2.5 pl-3 text-slate-500">Uploaded to third-party servers</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-semibold text-[#181A20]">Conversion Speed</td>
+                <td className="py-2.5 px-3 font-semibold text-[#189B6E]">Instant RAM &amp; WebGPU execution</td>
+                <td className="py-2.5 pl-3 text-slate-500">Slow upload + queue + download</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-semibold text-[#181A20]">Daily File Quotas</td>
+                <td className="py-2.5 px-3 font-semibold text-[#189B6E]">Unlimited &amp; 100% free forever</td>
+                <td className="py-2.5 pl-3 text-slate-500">2–3 free files/day + paywalls</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-semibold text-[#181A20]">Offline Access</td>
+                <td className="py-2.5 px-3 font-semibold text-[#189B6E]">Works offline via PWA cache</td>
+                <td className="py-2.5 pl-3 text-slate-500">Fails without internet</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-3 font-semibold text-[#181A20]">AI 4K Upscaling</td>
+                <td className="py-2.5 px-3 font-semibold text-[#189B6E]">Built-in Real-ESRGAN neural engine</td>
+                <td className="py-2.5 pl-3 text-slate-500">Paid credits &amp; watermarks</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* ── 8. Popular Direct Format Converters (Crawl-Depth-1 Canonical Directory) ── */}
+      <section aria-label="Popular direct file format converters" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#181A20]">
+              Popular One-Click Format Converters ({PSEO_PAIRS.length} Dedicated Engines)
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Jump straight to any dedicated format-to-format converter—statically optimized for instant browser execution.
+            </p>
+          </div>
+          <Link
+            href="/tools"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#EE5448] hover:underline"
+          >
+            <span>Open full HTML directory</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {PSEO_PAIRS.map((pair) => (
+            <Link
+              key={pair.slug}
+              href={`/convert/${pair.slug}`}
+              className="group flex items-center justify-between rounded-lg border border-slate-200/90 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#181A20] shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:border-[#EE5448] hover:text-[#EE5448] transition-colors"
+            >
+              <span className="truncate">
+                {pair.fromFormat} to {pair.toFormat}
+              </span>
+              <ArrowRight className="h-3 w-3 shrink-0 text-slate-400 group-hover:text-[#EE5448] transition-colors" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ── 9. Frequently Asked Questions (Matches FAQPage Schema) ── */}
+      <section aria-label="Frequently asked questions" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#181A20]">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Everything you need to know about private in-browser file conversion, PDF security, and offline PWA usage.
+            </p>
+          </div>
+          <Link
+            href="/faq"
+            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#EE5448] hover:underline"
+          >
+            <span>View all FAQs</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {HOME_FAQS.map((item) => (
+            <details
+              key={item.question}
+              className="group rounded-xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] open:border-slate-300"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-[#181A20] group-hover:text-[#EE5448] transition-colors">
+                <span>{item.question}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+              </summary>
+              <p className="mt-3 text-xs sm:text-[13px] leading-relaxed text-slate-600">
+                {item.answer}
+              </p>
+            </details>
+          ))}
         </div>
       </section>
     </div>

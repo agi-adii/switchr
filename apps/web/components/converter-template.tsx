@@ -47,6 +47,7 @@ interface Props {
   category: string;
   allowMultiple?: boolean;
   defaultShowAdvanced?: boolean;
+  hideHeader?: boolean;
   actionLabel?: string;
   advancedOptionsNode?: React.ReactNode;
   onConvert: (
@@ -91,6 +92,7 @@ export function ConverterTemplate({
   category,
   allowMultiple = false,
   defaultShowAdvanced = false,
+  hideHeader = false,
   actionLabel,
   advancedOptionsNode,
   onConvert,
@@ -261,22 +263,24 @@ export function ConverterTemplate({
       {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
 
       {/* 1. Page Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="text-center space-y-2 mb-8"
-      >
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-          {pairHeading || title}
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto">
-          {description}
-        </p>
-      </motion.div>
+      {!hideHeader && (
+        <motion.div
+          initial={false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className="text-center space-y-2 mb-8"
+        >
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+            {pairHeading || title}
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto">
+            {description}
+          </p>
+        </motion.div>
+      )}
 
       <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.98 }}
+        initial={false}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
         className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6"

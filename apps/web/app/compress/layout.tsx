@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free File Compressor Online - Compress Images, PDF & Media",
+  title: "Free File Compressor — Shrink PDF & Image Size",
   description:
     "Compress images and PDF documents directly in your browser. Shrink file sizes by up to 80% with smart quantization, zero uploads, and complete privacy.",
   keywords: [

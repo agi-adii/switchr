@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAbsoluteUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Free Video Converter Online - MP4, WebM, MOV, AVI to GIF",
+  title: "Free Video Converter — MP4, WebM, MOV, MKV, GIF",
   description:
     "Convert video formats in your browser with hardware-accelerated WebAssembly FFmpeg. Convert MP4 to WebM, MOV to MP4, video to GIF, and extract MP3 audio free.",
   keywords: [

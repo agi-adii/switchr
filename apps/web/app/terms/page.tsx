@@ -4,7 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { FileText, CheckCircle2, AlertCircle, Shield, Scale } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | Switchr",
+  title: "Terms of Service",
   description:
     "Terms of service for Switchr. A free public client-side file transformation and PDF utility platform.",
   alternates: {
