@@ -171,6 +171,23 @@ export const CONVERSION_REGISTRY: Record<string, FormatMetadata> = {
       { id: "to-jpg", label: "Convert to JPG", toFormat: "jpg", badge: "Universal", description: "Compatible with all viewers", engine: "canvas" },
     ],
   },
+  avif: {
+    extension: "avif",
+    name: "AV1 Image File (AVIF)",
+    category: "image",
+    mimeType: "image/avif",
+    conversions: [
+      { target: "png", engine: "canvas", description: "Lossless PNG with full transparency", recommended: true },
+      { target: "jpg", engine: "canvas", description: "Universal standard JPEG photo", recommended: true },
+      { target: "webp", engine: "canvas", description: "Broadly compatible Google WebP" },
+      { target: "pdf", engine: "jspdf", description: "Printable PDF document" },
+    ],
+    smartActions: [
+      { id: "to-png", label: "Convert to PNG", toFormat: "png", badge: "Lossless", description: "Decode AVIF to universal PNG", engine: "canvas" },
+      { id: "to-jpg", label: "Convert to JPG", toFormat: "jpg", badge: "Standard", description: "Convert AVIF to standard JPG", engine: "canvas" },
+      { id: "make-pdf", label: "Make PDF", toFormat: "pdf", badge: "Doc", description: "Compile AVIF image into PDF", engine: "jspdf" },
+    ],
+  },
 
   // AUDIO
   mp3: {
@@ -208,6 +225,53 @@ export const CONVERSION_REGISTRY: Record<string, FormatMetadata> = {
     conversions: [
       { target: "mp3", engine: "ffmpeg", description: "Standard MP3", recommended: true },
       { target: "wav", engine: "ffmpeg", description: "Uncompressed WAV audio" },
+    ],
+    smartActions: [
+      { id: "to-mp3", label: "Convert to MP3", toFormat: "mp3", badge: "Universal", description: "Transcode AAC to standard MP3", engine: "ffmpeg" },
+      { id: "to-wav", label: "Convert to WAV", toFormat: "wav", badge: "Lossless", description: "Decode AAC to PCM WAV", engine: "ffmpeg" },
+    ],
+  },
+  flac: {
+    extension: "flac",
+    name: "FLAC Lossless Audio",
+    category: "audio",
+    mimeType: "audio/flac",
+    conversions: [
+      { target: "mp3", engine: "ffmpeg", description: "320 kbps high-bitrate MP3", recommended: true },
+      { target: "wav", engine: "ffmpeg", description: "Uncompressed studio WAV", recommended: true },
+      { target: "aac", engine: "ffmpeg", description: "Compact streaming AAC" },
+    ],
+    smartActions: [
+      { id: "to-mp3", label: "Convert to MP3", toFormat: "mp3", badge: "320 kbps", description: "Compress FLAC to portable MP3", engine: "ffmpeg" },
+      { id: "to-wav", label: "Decode to WAV", toFormat: "wav", badge: "Studio", description: "Uncompressed PCM WAV", engine: "ffmpeg" },
+    ],
+  },
+  ogg: {
+    extension: "ogg",
+    name: "Ogg Vorbis Audio",
+    category: "audio",
+    mimeType: "audio/ogg",
+    conversions: [
+      { target: "mp3", engine: "ffmpeg", description: "Universally playable MP3", recommended: true },
+      { target: "wav", engine: "ffmpeg", description: "Uncompressed PCM WAV" },
+    ],
+    smartActions: [
+      { id: "to-mp3", label: "Convert to MP3", toFormat: "mp3", badge: "Universal", description: "Convert OGG to standard MP3", engine: "ffmpeg" },
+      { id: "to-wav", label: "Convert to WAV", toFormat: "wav", badge: "PCM", description: "Decode OGG to WAV", engine: "ffmpeg" },
+    ],
+  },
+  m4a: {
+    extension: "m4a",
+    name: "Apple MPEG-4 Audio (M4A)",
+    category: "audio",
+    mimeType: "audio/mp4",
+    conversions: [
+      { target: "mp3", engine: "ffmpeg", description: "Universal MP3 audio", recommended: true },
+      { target: "wav", engine: "ffmpeg", description: "Uncompressed WAV waveform" },
+    ],
+    smartActions: [
+      { id: "to-mp3", label: "Convert to MP3", toFormat: "mp3", badge: "Voice Memo", description: "Convert Apple M4A to universal MP3", engine: "ffmpeg" },
+      { id: "to-wav", label: "Convert to WAV", toFormat: "wav", badge: "Studio", description: "Decode M4A to uncompressed WAV", engine: "ffmpeg" },
     ],
   },
 
@@ -414,6 +478,21 @@ export const CONVERSION_REGISTRY: Record<string, FormatMetadata> = {
       { id: "to-webp", label: "PDF to WebP", toFormat: "webp", badge: "Web Ready", description: "Convert pages to lightweight WebP", engine: "canvas" },
       { id: "protect-pdf", label: "Protect PDF", toFormat: "pdf", badge: "Security", description: "Password protect & encrypt PDF", engine: "jspdf" },
       { id: "unlock-pdf", label: "Unlock PDF", toFormat: "pdf", badge: "Unlock", description: "Remove PDF password protection", engine: "jspdf" },
+    ],
+  },
+
+  // ARCHIVES
+  zip: {
+    extension: "zip",
+    name: "ZIP Compressed Archive",
+    category: "archive",
+    mimeType: "application/zip",
+    conversions: [
+      { target: "extract", engine: "archive", description: "Inspect and unpack files from ZIP archive", recommended: true },
+    ],
+    smartActions: [
+      { id: "extract-zip", label: "Extract ZIP Files", toFormat: "extract", badge: "Unpack", description: "Inspect and download files inside ZIP", engine: "archive" },
+      { id: "create-zip", label: "Bundle More Files", toFormat: "zip", badge: "Archive", description: "Create a new multi-file ZIP archive", engine: "archive" },
     ],
   },
 };

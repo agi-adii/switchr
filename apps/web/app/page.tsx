@@ -212,9 +212,15 @@ function getDefaultStudioHref(ext: string, category?: string): string {
 function getSmartActionHref(ext: string, actionId: string, toFormat: string): string {
   if (actionId === "protect-pdf") return "/pdf-tools?tab=protect";
   if (actionId === "unlock-pdf") return "/pdf-tools?tab=unlock";
+  if (actionId === "extract-zip") return "/tools/archive?tab=extract";
+  if (actionId === "create-zip") return "/tools/archive?tab=create";
   if (actionId === "compress") return ext === "pdf" ? "/compress?tab=pdf" : "/compress?tab=image";
   if (ext === "pdf" && (toFormat === "png" || toFormat === "jpg" || toFormat === "webp")) {
     return "/pdf-tools?tab=pdfToImage";
+  }
+  const directPairSlug = `${ext.toLowerCase()}-to-${toFormat.toLowerCase()}`;
+  if (PSEO_PAIRS.some((p) => p.slug === directPairSlug)) {
+    return `/convert/${directPairSlug}`;
   }
   const meta = getFormatMetadata(ext);
   switch (meta?.category) {
@@ -228,6 +234,8 @@ function getSmartActionHref(ext: string, actionId: string, toFormat: string): st
       return `/convert/video?from=${ext}&to=${toFormat}`;
     case "data":
       return `/convert/data?from=${ext}&to=${toFormat}`;
+    case "archive":
+      return "/tools/archive?tab=extract";
     default:
       return "/convert";
   }

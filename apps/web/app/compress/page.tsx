@@ -21,7 +21,6 @@ import {
   Music,
   Video,
   ArrowRight,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveHistoryItem } from "@/lib/history-store";
@@ -90,8 +89,14 @@ export default function CompressPage() {
   const [activeType, setActiveType] = useState<"image" | "pdf">("image");
   const [file, setFile] = useState<File | null>(null);
   const [quality, setQuality] = useState(70);
+  const [isDragging, setIsDragging] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
-  const [result, setResult] = useState<{ url: string; newSize: number; saved: number } | null>(null);
+  const [result, setResult] = useState<{
+    url: string;
+    newSize: number;
+    saved: number;
+    downloadName: string;
+  } | null>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -100,30 +105,53 @@ export default function CompressPage() {
     }
   };
 
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (!dropped) return;
+    const isPdf =
+      dropped.type === "application/pdf" || dropped.name.toLowerCase().endsWith(".pdf");
+    if (activeType === "pdf" && !isPdf) {
+      setActiveType("image");
+    } else if (activeType === "image" && isPdf) {
+      setActiveType("pdf");
+    }
+    setFile(dropped);
+    setResult(null);
+  };
+
   const handleCompress = async () => {
     if (!file) return;
     setIsCompressing(true);
     const toastId = toast.loading("Compressing file in browser...");
+    const cleanBase = file.name.replace(/\.[^/.]+$/, "") || "file";
 
     try {
       if (activeType === "image") {
         const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+        const outFormat =
+          ext === "png" || ext === "bmp" || ext === "heic" || ext === "heif" || ext === "svg"
+            ? "webp"
+            : ext;
         const res = await convertImage(file, {
-          toFormat: ext === "png" ? "webp" : ext,
+          toFormat: outFormat,
           quality: quality / 100,
         });
 
+        const downloadName = `compressed-${cleanBase}.${outFormat}`;
         const saved = Math.max(0, Math.round(((file.size - res.newSize) / file.size) * 100));
         setResult({
           url: res.url,
           newSize: res.newSize,
           saved,
+          downloadName,
         });
 
         saveHistoryItem({
-          fileName: `compressed-${file.name}`,
+          fileName: downloadName,
           fromFormat: ext,
-          toFormat: ext === "png" ? "webp" : ext,
+          toFormat: outFormat,
           originalSize: file.size,
           convertedSize: res.newSize,
           downloadUrl: res.url,
@@ -135,20 +163,34 @@ export default function CompressPage() {
           { id: toastId }
         );
       } else {
-        // Genuine Client-Side PDF Compression
-        const compressedPdfBlob = await compressPdf(file, quality / 100);
-        const url = URL.createObjectURL(compressedPdfBlob);
-        const newSize = compressedPdfBlob.size;
+        // Smart Client-Side PDF Compression (Compares lossless object-stream compaction vs adaptive JPEG render)
+        let bestBlob: Blob;
+        try {
+          const { PDFDocument } = await import("pdf-lib");
+          const srcBytes = await file.arrayBuffer();
+          const doc = await PDFDocument.load(srcBytes, { ignoreEncryption: true });
+          const streamBytes = await doc.save({ useObjectStreams: true });
+          const streamBlob = new Blob([streamBytes as any], { type: "application/pdf" });
+          const rasterBlob = await compressPdf(file, quality / 100);
+          bestBlob = rasterBlob.size < streamBlob.size ? rasterBlob : streamBlob;
+        } catch {
+          bestBlob = await compressPdf(file, quality / 100);
+        }
+
+        const url = URL.createObjectURL(bestBlob);
+        const newSize = bestBlob.size;
+        const downloadName = `compressed-${cleanBase}.pdf`;
         const saved = Math.max(0, Math.round(((file.size - newSize) / file.size) * 100));
 
         setResult({
           url,
           newSize,
           saved,
+          downloadName,
         });
 
         saveHistoryItem({
-          fileName: `compressed-${file.name}`,
+          fileName: downloadName,
           fromFormat: "pdf",
           toFormat: "pdf",
           originalSize: file.size,
@@ -219,10 +261,20 @@ export default function CompressPage() {
       <div className="bg-white border border-slate-200/90 shadow-sm relative rounded-2xl p-6 sm:p-8 space-y-6 overflow-hidden">
         {/* File Select Area */}
         {!file ? (
-          <label className="glass-dropzone rounded-2xl w-full aspect-[2.6/1] sm:aspect-[3.2/1] flex flex-col items-center justify-center p-6 cursor-pointer group">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`glass-dropzone rounded-2xl w-full aspect-[2.6/1] sm:aspect-[3.2/1] flex flex-col items-center justify-center p-6 cursor-pointer group ${
+              isDragging ? "glass-dropzone-active" : ""
+            }`}
+          >
             <input
               type="file"
-              accept={activeType === "image" ? "image/*" : ".pdf,application/pdf"}
+              accept={activeType === "image" ? "image/*,.heic,.heif" : ".pdf,application/pdf"}
               onChange={handleFileSelect}
               className="hidden"
             />
@@ -319,7 +371,7 @@ export default function CompressPage() {
 
                 <a
                   href={result.url}
-                  download={`compressed-${file.name}`}
+                  download={result.downloadName}
                   className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#189B6E] hover:bg-[#14835d] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
                 >
                   <Download className="w-4 h-4" />

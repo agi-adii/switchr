@@ -103,29 +103,55 @@ export function csvToJson(csvStr: string): any[] {
 }
 
 export function jsonToXml(jsonStr: string, rootElement = "root"): string {
-  const data = JSON.parse(jsonStr);
+  let data: any;
+  try {
+    data = JSON.parse(jsonStr);
+  } catch {
+    throw new Error("Invalid JSON format. Please provide valid JSON.");
+  }
 
-  const toXml = (obj: any, tagName: string): string => {
-    if (obj === null || obj === undefined) return `<${tagName}/>`;
+  const sanitizeTag = (raw: string): string => {
+    const cleaned = String(raw || "item")
+      .trim()
+      .replace(/[^a-zA-Z0-9_.-]/g, "_")
+      .replace(/^([^a-zA-Z_])/, "_$1");
+    return cleaned || "item";
+  };
+
+  const toXml = (obj: any, rawTagName: string, indent = ""): string => {
+    const tagName = sanitizeTag(rawTagName);
+    if (obj === null || obj === undefined) return `${indent}<${tagName}/>`;
     if (typeof obj !== "object") {
       const safe = String(obj)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;");
-      return `<${tagName}>${safe}</${tagName}>`;
+      return `${indent}<${tagName}>${safe}</${tagName}>`;
     }
 
     if (Array.isArray(obj)) {
-      return obj.map((item) => toXml(item, tagName)).join("\n");
+      if (obj.length === 0) return `${indent}<${tagName}/>`;
+      return obj.map((item) => toXml(item, tagName, indent)).join("\n");
     }
 
-    const children = Object.keys(obj)
-      .map((key) => toXml(obj[key], key))
-      .join("\n  ");
-    return `<${tagName}>\n  ${children}\n</${tagName}>`;
+    const keys = Object.keys(obj);
+    if (keys.length === 0) return `${indent}<${tagName}/>`;
+    const children = keys
+      .map((key) => toXml(obj[key], key, `${indent}  `))
+      .join("\n");
+    return `${indent}<${tagName}>\n${children}\n${indent}</${tagName}>`;
   };
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${toXml(data, rootElement)}`;
+  const safeRoot = sanitizeTag(rootElement);
+  if (Array.isArray(data)) {
+    if (data.length === 0) {
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<${safeRoot}/>`;
+    }
+    const itemsXml = data.map((item) => toXml(item, "item", "  ")).join("\n");
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<${safeRoot}>\n${itemsXml}\n</${safeRoot}>`;
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${toXml(data, safeRoot)}`;
 }
 
 export function xmlToJson(xmlStr: string): any {

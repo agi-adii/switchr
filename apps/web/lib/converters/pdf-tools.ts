@@ -13,24 +13,18 @@ export async function imagesToPdf(
 ): Promise<Blob> {
   if (files.length === 0) throw new Error("No images provided for PDF generation");
 
-  const pdf = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-  });
-
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = options.margin ?? 10;
-  const availWidth = pageWidth - margin * 2;
-  const availHeight = pageHeight - margin * 2;
+  let pdf: jsPDF | null = null;
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
-    if (i > 0) pdf.addPage();
 
     const rawExt = file.name.split(".").pop()?.toLowerCase() || "";
-    const isHeic = rawExt === "heic" || rawExt === "heif" || file.type === "image/heic" || file.type === "image/heif";
+    const isHeic =
+      rawExt === "heic" ||
+      rawExt === "heif" ||
+      file.type === "image/heic" ||
+      file.type === "image/heif";
 
     let imageBlob: Blob = file;
     if (isHeic) {
@@ -46,22 +40,42 @@ export async function imagesToPdf(
         imageBlob = Array.isArray(converted) ? converted[0] : converted;
       } catch (heicErr) {
         console.error("HEIC decoding error:", heicErr);
-        throw new Error(`Failed to decode HEIC file "${file.name}". Please ensure it is a valid HEIC/HEIF photo.`);
+        throw new Error(
+          `Failed to decode HEIC file "${file.name}". Please ensure it is a valid HEIC/HEIF photo.`
+        );
       }
     }
 
     await new Promise<void>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          let orientation = options.orientation;
-          if (!orientation || orientation === "auto") {
-            orientation = img.naturalWidth > img.naturalHeight ? "landscape" : "portrait";
+      const objectUrl = URL.createObjectURL(imageBlob);
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          const natW = img.naturalWidth || 1200;
+          const natH = img.naturalHeight || 900;
+
+          let pageOrientation = options.orientation;
+          if (!pageOrientation || pageOrientation === "auto") {
+            pageOrientation = natW > natH ? "landscape" : "portrait";
           }
 
-          // Compute aspect ratio fitting
-          const imgRatio = img.naturalWidth / img.naturalHeight;
+          if (!pdf) {
+            pdf = new jsPDF({
+              orientation: pageOrientation,
+              unit: "mm",
+              format: "a4",
+            });
+          } else {
+            pdf.addPage("a4", pageOrientation);
+          }
+
+          const pageWidth = pdf.internal.pageSize.getWidth();
+          const pageHeight = pdf.internal.pageSize.getHeight();
+          const availWidth = pageWidth - margin * 2;
+          const availHeight = pageHeight - margin * 2;
+
+          const imgRatio = natW / natH;
           let renderWidth = availWidth;
           let renderHeight = availWidth / imgRatio;
 
@@ -73,24 +87,65 @@ export async function imagesToPdf(
           const x = margin + (availWidth - renderWidth) / 2;
           const y = margin + (availHeight - renderHeight) / 2;
 
-          const ext = isHeic ? "JPEG" : (file.name.split(".").pop()?.toUpperCase() || "JPEG");
-          const format = ext === "PNG" ? "PNG" : ext === "WEBP" ? "WEBP" : "JPEG";
+          // Rasterize onto a clean white-backed high-DPI canvas so SVG, transparent PNG/WebP, AVIF, BMP, and GIF never render black backgrounds
+          const isVectorSvg = rawExt === "svg" || file.type === "image/svg+xml";
+          const minVectorDim = 1600;
+          const scaleUp =
+            isVectorSvg && Math.max(natW, natH) < minVectorDim
+              ? minVectorDim / Math.max(natW, natH)
+              : 1;
+          const canvasW = Math.max(1, Math.round(natW * scaleUp));
+          const canvasH = Math.max(1, Math.round(natH * scaleUp));
 
-          pdf.addImage(img, format, x, y, renderWidth, renderHeight);
+          const canvas = document.createElement("canvas");
+          canvas.width = canvasW;
+          canvas.height = canvasH;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            throw new Error("Could not acquire 2D canvas context for PDF image placement");
+          }
+
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, canvasW, canvasH);
+          ctx.drawImage(img, 0, 0, canvasW, canvasH);
+
+          const useLosslessPng = rawExt === "png" || isVectorSvg;
+          const dataUrl = useLosslessPng
+            ? canvas.toDataURL("image/png")
+            : canvas.toDataURL("image/jpeg", options.quality ?? 0.92);
+
+          pdf.addImage(
+            dataUrl,
+            useLosslessPng ? "PNG" : "JPEG",
+            x,
+            y,
+            renderWidth,
+            renderHeight
+          );
+
+          canvas.width = 0;
+          canvas.height = 0;
+          URL.revokeObjectURL(objectUrl);
+
           if (onProgress) onProgress((i + 1) / files.length);
           resolve();
-        };
-
-        img.onerror = () => reject(new Error(`Failed to load image: ${file.name}`));
-        img.src = e.target?.result as string;
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
       };
 
-      reader.onerror = () => reject(new Error(`Failed to read file: ${file.name}`));
-      reader.readAsDataURL(imageBlob);
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error(`Failed to load image: ${file.name}`));
+      };
+
+      img.src = objectUrl;
     });
   }
 
-  return pdf.output("blob");
+  if (!pdf) throw new Error("Failed to compile images into PDF");
+  return (pdf as jsPDF).output("blob");
 }
 
 export async function heicToPdf(

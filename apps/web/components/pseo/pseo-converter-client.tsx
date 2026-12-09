@@ -16,8 +16,11 @@ import {
 import {
   presentationToPdf,
   presentationToDocx,
+  presentationToText,
+  presentationToHtml,
   docxToPdf,
   docxToText,
+  docxToHtml,
 } from "@/lib/converters/presentation-converter";
 import { jsonToCsv, csvToJson, jsonToXml, xmlToJson } from "@/lib/converters/data-converter";
 import { loadFfmpeg, convertFile } from "@/lib/ffmpeg";
@@ -159,72 +162,92 @@ export function PseoConverterClient({ pair }: Props) {
     onProgress: (p: number) => void
   ): Promise<ConvertResult> => {
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const targetFmt = toFormat.toLowerCase();
     const cleanBase = file.name.replace(/\.[^/.]+$/, "") || "document";
-    const isPpt = ext === "pptx" || ext === "ppt" || pair.fromFormat.toLowerCase().includes("ppt");
-    const isDocx = ext === "docx" || pair.fromFormat.toLowerCase().includes("docx");
+    const isPpt = ext === "pptx" || ext === "ppt";
+    const isDocx = ext === "docx";
+    const isHtml = ext === "html" || ext === "htm";
+    const isDataExt = ext === "json" || ext === "csv" || ext === "xml";
 
-    // 1. Data conversions: JSON <-> CSV
-    if (pair.slug === "json-to-csv" || toFormat.toLowerCase() === "csv") {
-      const text = await file.text();
-      onProgress(0.5);
-      const csvStr = jsonToCsv(text);
-      onProgress(1.0);
-      const blob = new Blob([csvStr], { type: "text/csv;charset=utf-8;" });
-      return {
-        url: URL.createObjectURL(blob),
-        newSize: blob.size,
-        downloadName: `${cleanBase}.csv`,
+    // 1. Structured Data Conversions (JSON <-> CSV <-> XML <-> TXT)
+    if (pair.category === "data" || isDataExt) {
+      const rawText = await file.text();
+      onProgress(0.45);
+      const srcFmt = isDataExt ? ext : pair.fromFormat.toLowerCase();
+
+      const normalizeDataRows = (): any => {
+        if (srcFmt === "json") return JSON.parse(rawText);
+        if (srcFmt === "csv") return csvToJson(rawText);
+        if (srcFmt === "xml") {
+          const parsed = xmlToJson(rawText);
+          const rootVal =
+            parsed && typeof parsed === "object" ? Object.values(parsed)[0] : parsed;
+          if (
+            rootVal &&
+            typeof rootVal === "object" &&
+            !Array.isArray(rootVal) &&
+            Object.keys(rootVal).length === 1
+          ) {
+            return Object.values(rootVal)[0];
+          }
+          return rootVal;
+        }
+        return rawText;
       };
-    }
 
-    if (pair.slug === "csv-to-json" || (ext === "csv" && toFormat.toLowerCase() === "json")) {
-      const text = await file.text();
-      onProgress(0.5);
-      const jsonArr = csvToJson(text);
-      onProgress(1.0);
-      const blob = new Blob([JSON.stringify(jsonArr, null, 2)], {
-        type: "application/json;charset=utf-8;",
-      });
-      return {
-        url: URL.createObjectURL(blob),
-        newSize: blob.size,
-        downloadName: `${cleanBase}.json`,
-      };
-    }
+      if (targetFmt === "csv") {
+        const csvStr =
+          srcFmt === "json"
+            ? jsonToCsv(rawText)
+            : srcFmt === "csv"
+            ? rawText
+            : jsonToCsv(JSON.stringify(normalizeDataRows()));
+        onProgress(1.0);
+        const blob = new Blob([csvStr], { type: "text/csv;charset=utf-8;" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.csv`,
+        };
+      }
 
-    if (pair.slug === "json-to-xml" || (ext === "json" && toFormat.toLowerCase() === "xml")) {
-      const text = await file.text();
-      onProgress(0.5);
-      const xmlStr = jsonToXml(text);
-      onProgress(1.0);
-      const blob = new Blob([xmlStr], { type: "application/xml;charset=utf-8;" });
-      return {
-        url: URL.createObjectURL(blob),
-        newSize: blob.size,
-        downloadName: `${cleanBase}.xml`,
-      };
-    }
+      if (targetFmt === "json") {
+        const jsonVal =
+          srcFmt === "csv"
+            ? csvToJson(rawText)
+            : srcFmt === "xml"
+            ? xmlToJson(rawText)
+            : JSON.parse(rawText);
+        onProgress(1.0);
+        const blob = new Blob([JSON.stringify(jsonVal, null, 2)], {
+          type: "application/json;charset=utf-8;",
+        });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.json`,
+        };
+      }
 
-    if (pair.slug === "xml-to-json" || (ext === "xml" && toFormat.toLowerCase() === "json")) {
-      const text = await file.text();
-      onProgress(0.5);
-      const parsed = xmlToJson(text);
-      onProgress(1.0);
-      const blob = new Blob([JSON.stringify(parsed, null, 2)], {
-        type: "application/json;charset=utf-8;",
-      });
-      return {
-        url: URL.createObjectURL(blob),
-        newSize: blob.size,
-        downloadName: `${cleanBase}.json`,
-      };
-    }
+      if (targetFmt === "xml") {
+        const xmlStr =
+          srcFmt === "json"
+            ? jsonToXml(rawText)
+            : srcFmt === "xml"
+            ? rawText
+            : jsonToXml(JSON.stringify(normalizeDataRows()), "records");
+        onProgress(1.0);
+        const blob = new Blob([xmlStr], { type: "application/xml;charset=utf-8;" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.xml`,
+        };
+      }
 
-    if (pair.slug === "docx-to-txt" || (isDocx && toFormat.toLowerCase() === "txt")) {
-      onProgress(0.4);
-      const txt = await docxToText(file);
+      // Plain text export of structured data
       onProgress(1.0);
-      const blob = new Blob([txt], { type: "text/plain;charset=utf-8;" });
+      const blob = new Blob([rawText], { type: "text/plain;charset=utf-8;" });
       return {
         url: URL.createObjectURL(blob),
         newSize: blob.size,
@@ -232,20 +255,119 @@ export function PseoConverterClient({ pair }: Props) {
       };
     }
 
-    if (pair.slug === "html-to-pdf" || ((ext === "html" || ext === "htm") && toFormat.toLowerCase() === "pdf")) {
-      const { textToPdf } = await import("@/lib/converters/pdf-tools");
+    // 1b. Office, HTML & Text Document Conversions (DOCX / PPTX / PPT / HTML / TXT)
+    if (isDocx) {
+      if (targetFmt === "pdf") {
+        const pdfBlob = await docxToPdf(file, onProgress);
+        return {
+          url: URL.createObjectURL(pdfBlob),
+          newSize: pdfBlob.size,
+          downloadName: `${cleanBase}.pdf`,
+        };
+      }
+      if (targetFmt === "html") {
+        onProgress(0.4);
+        const htmlStr = await docxToHtml(file);
+        onProgress(1.0);
+        const blob = new Blob([htmlStr], { type: "text/html;charset=utf-8;" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.html`,
+        };
+      }
+      if (targetFmt === "txt") {
+        onProgress(0.4);
+        const txt = await docxToText(file);
+        onProgress(1.0);
+        const blob = new Blob([txt], { type: "text/plain;charset=utf-8;" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.txt`,
+        };
+      }
+    }
+
+    if (isPpt && (targetFmt === "txt" || targetFmt === "html")) {
       onProgress(0.35);
-      const rawHtml = await file.text();
-      const plain =
-        new DOMParser().parseFromString(rawHtml, "text/html").body.textContent?.trim() ||
-        rawHtml;
-      onProgress(0.75);
-      const pdfBlob = await textToPdf(plain, cleanBase);
+      if (targetFmt === "html") {
+        const htmlStr = await presentationToHtml(file);
+        onProgress(1.0);
+        const blob = new Blob([htmlStr], { type: "text/html;charset=utf-8;" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.html`,
+        };
+      }
+      const txtStr = await presentationToText(file);
       onProgress(1.0);
+      const blob = new Blob([txtStr], { type: "text/plain;charset=utf-8;" });
       return {
-        url: URL.createObjectURL(pdfBlob),
-        newSize: pdfBlob.size,
-        downloadName: `${cleanBase}.pdf`,
+        url: URL.createObjectURL(blob),
+        newSize: blob.size,
+        downloadName: `${cleanBase}.txt`,
+      };
+    }
+
+    if (isHtml || ext === "txt") {
+      onProgress(0.35);
+      const rawContent = await file.text();
+      const plainText = isHtml
+        ? new DOMParser().parseFromString(rawContent, "text/html").body.textContent?.trim() ||
+          rawContent
+        : rawContent;
+
+      if (targetFmt === "pdf") {
+        const { textToPdf } = await import("@/lib/converters/pdf-tools");
+        onProgress(0.75);
+        const pdfBlob = await textToPdf(plainText, cleanBase);
+        onProgress(1.0);
+        return {
+          url: URL.createObjectURL(pdfBlob),
+          newSize: pdfBlob.size,
+          downloadName: `${cleanBase}.pdf`,
+        };
+      }
+
+      if (targetFmt === "docx") {
+        const { Document, Packer, Paragraph, TextRun } = await import("docx");
+        const paragraphs = plainText
+          .split(/\r?\n/)
+          .map((line) => new Paragraph({ children: [new TextRun({ text: line, size: 22 })] }));
+        const doc = new Document({ sections: [{ properties: {}, children: paragraphs }] });
+        const docxBlob = await Packer.toBlob(doc);
+        onProgress(1.0);
+        return {
+          url: URL.createObjectURL(docxBlob),
+          newSize: docxBlob.size,
+          downloadName: `${cleanBase}.docx`,
+        };
+      }
+
+      if (targetFmt === "html") {
+        const outHtml = isHtml
+          ? rawContent
+          : `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>${cleanBase}</title></head><body style="font-family:Inter,system-ui,sans-serif;max-width:800px;margin:40px auto;line-height:1.65;padding:0 20px;"><pre style="white-space:pre-wrap;font-family:inherit;">${plainText
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")}</pre></body></html>`;
+        onProgress(1.0);
+        const blob = new Blob([outHtml], { type: "text/html;charset=utf-8;" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+          downloadName: `${cleanBase}.html`,
+        };
+      }
+
+      onProgress(1.0);
+      const blob = new Blob([plainText], { type: "text/plain;charset=utf-8;" });
+      return {
+        url: URL.createObjectURL(blob),
+        newSize: blob.size,
+        downloadName: `${cleanBase}.txt`,
       };
     }
 
@@ -514,13 +636,19 @@ export function PseoConverterClient({ pair }: Props) {
       };
     }
 
-    // 13. Video or Audio Conversion via FFmpeg WASM
-    if (pair.category === "video" || pair.category === "audio") {
+    // 13. Video or Audio Conversion via FFmpeg WASM (unless extracting still image from GIF)
+    const isStillImageTarget =
+      targetFmt === "png" ||
+      targetFmt === "jpg" ||
+      targetFmt === "jpeg" ||
+      targetFmt === "webp" ||
+      targetFmt === "bmp";
+    if ((pair.category === "video" || pair.category === "audio") && !(ext === "gif" && isStillImageTarget)) {
       const ffmpeg = await loadFfmpeg();
       const url = await convertFile(ffmpeg, file, toFormat, onProgress);
       return {
         url,
-        downloadName: `${cleanBase}.${toFormat.toLowerCase()}`,
+        downloadName: `${cleanBase}.${targetFmt}`,
       };
     }
 

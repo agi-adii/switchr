@@ -82,6 +82,7 @@ export default function ArchiveToolsPage() {
   // Extract ZIP state
   const [extractedEntries, setExtractedEntries] = useState<ZipEntry[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);
+  const [isDraggingArchive, setIsDraggingArchive] = useState(false);
 
   const handleCreateZip = async () => {
     if (zipFiles.length === 0) return;
@@ -107,21 +108,24 @@ export default function ArchiveToolsPage() {
     }
   };
 
+  const extractZipFile = async (file: File) => {
+    setIsExtracting(true);
+    const toastId = toast.loading(`Reading ${file.name}...`);
+
+    try {
+      const entries = await extractZip(file);
+      setExtractedEntries(entries);
+      toast.success(`Extracted ${entries.length} files from archive!`, { id: toastId });
+    } catch {
+      toast.error("Failed to read ZIP archive", { id: toastId });
+    } finally {
+      setIsExtracting(false);
+    }
+  };
+
   const handleZipUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setIsExtracting(true);
-      const toastId = toast.loading(`Reading ${file.name}...`);
-
-      try {
-        const entries = await extractZip(file);
-        setExtractedEntries(entries);
-        toast.success(`Extracted ${entries.length} files from archive!`, { id: toastId });
-      } catch (err: any) {
-        toast.error("Failed to read ZIP archive", { id: toastId });
-      } finally {
-        setIsExtracting(false);
-      }
+      await extractZipFile(e.target.files[0]);
     }
   };
 
@@ -177,7 +181,23 @@ export default function ArchiveToolsPage() {
 
       {/* Tab 1: Create ZIP */}
       {activeTab === "create" && (
-        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingArchive(true);
+          }}
+          onDragLeave={() => setIsDraggingArchive(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingArchive(false);
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              setZipFiles((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
+            }
+          }}
+          className={`bg-card border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 transition-all ${
+            isDraggingArchive ? "border-primary ring-4 ring-primary/10" : "border-border"
+          }`}
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
             <div>
               <h3 className="font-bold text-sm text-foreground">Multi-File ZIP Packager</h3>
@@ -269,7 +289,23 @@ export default function ArchiveToolsPage() {
 
       {/* Tab 2: Extract ZIP */}
       {activeTab === "extract" && (
-        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingArchive(true);
+          }}
+          onDragLeave={() => setIsDraggingArchive(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingArchive(false);
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+              void extractZipFile(e.dataTransfer.files[0]);
+            }
+          }}
+          className={`bg-card border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 transition-all ${
+            isDraggingArchive ? "border-primary ring-4 ring-primary/10" : "border-border"
+          }`}
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
             <div>
               <h3 className="font-bold text-sm text-foreground">ZIP Archive Extractor</h3>
@@ -280,7 +316,7 @@ export default function ArchiveToolsPage() {
 
             <label className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground text-xs font-bold rounded-xl cursor-pointer hover:bg-primary/90 transition-colors shadow-sm self-start sm:self-auto">
               <FolderOpen className="w-4 h-4" />
-              Choose ZIP
+              {isExtracting ? "Reading ZIP..." : "Choose ZIP"}
               <input type="file" accept=".zip" onChange={handleZipUpload} className="hidden" />
             </label>
           </div>
