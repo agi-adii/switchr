@@ -10,6 +10,11 @@ import {
   AlignmentType,
   BorderStyle,
 } from "docx";
+import {
+  parsePptxVisual,
+  renderVisualSlideToCanvasDataUrl,
+  renderVisualSlideToJsPdf,
+} from "./pptx-visual-renderer";
 
 export interface PresentationSlide {
   slideNumber: number;
@@ -659,8 +664,61 @@ export async function presentationToPdf(
   options: PresentationToPdfOptions = {},
   onProgress?: (progress: number) => void
 ): Promise<Blob> {
-  if (onProgress) onProgress(0.1);
+  if (onProgress) onProgress(0.08);
 
+  // ── 1. High-Fidelity Visual PPTX Renderer (Preserves backgrounds, gradients, colors, fonts, shapes, tables & layout) ──
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  const rawBuffer = await file.arrayBuffer();
+  const magic = new Uint8Array(rawBuffer, 0, Math.min(4, rawBuffer.byteLength));
+  const isZipArchive = magic.length >= 2 && magic[0] === 0x50 && magic[1] === 0x4b;
+
+  if (isZipArchive || ext === "pptx" || ext === "ppsx" || ext === "potx") {
+    try {
+      const visual = await parsePptxVisual(file);
+      if (visual.slides.length > 0) {
+        if (onProgress) onProgress(0.3);
+        const pdf = new jsPDF({
+          orientation: visual.orientation,
+          unit: "mm",
+          format: [visual.widthMm, visual.heightMm],
+        });
+
+        for (let s = 0; s < visual.slides.length; s++) {
+          const slide = visual.slides[s];
+          if (s > 0) {
+            pdf.addPage([visual.widthMm, visual.heightMm], visual.orientation);
+          }
+
+          const renderedDataUrl = await renderVisualSlideToCanvasDataUrl(slide);
+          if (renderedDataUrl) {
+            pdf.addImage(
+              renderedDataUrl,
+              "JPEG",
+              0,
+              0,
+              visual.widthMm,
+              visual.heightMm,
+              undefined,
+              "FAST"
+            );
+          } else {
+            renderVisualSlideToJsPdf(pdf, slide);
+          }
+
+          if (onProgress) {
+            onProgress(0.3 + (0.68 * (s + 1)) / visual.slides.length);
+          }
+        }
+
+        if (onProgress) onProgress(1.0);
+        return pdf.output("blob");
+      }
+    } catch (visualErr) {
+      console.warn("Visual PPTX rendering encountered an issue, falling back to structured deck:", visualErr);
+    }
+  }
+
+  // ── 2. Structured Deck Fallback (for legacy binary .ppt files) ──
   const presentation = await parsePresentation(file);
   if (onProgress) onProgress(0.35);
 
