@@ -38,9 +38,10 @@ export interface EnhanceSettings {
   dehaze: number; // -100 to +100 (atmospheric depth)
   denoise: number; // 0 to 100 (bilateral edge-preserving)
 
-  // Super-Resolution
+  // Super-Resolution & Output Encoding
   scale: 1 | 2 | 4;
   upscaleMethod?: "real-esrgan" | "bicubic";
+  outputFormat?: "jpg" | "png" | "webp";
 }
 
 export const DEFAULT_SETTINGS: EnhanceSettings = {
@@ -822,15 +823,20 @@ export async function enhanceImageFile(
 
   if (onProgress) onProgress(0.92, "Rendering output photo...");
 
+  const outFmt = settings.outputFormat || "jpg";
+  const mimeType =
+    outFmt === "png" ? "image/png" : outFmt === "webp" ? "image/webp" : "image/jpeg";
+  const encodeQuality = outFmt === "png" ? undefined : 0.95;
+
   const finalBlob = await new Promise<Blob>((resolve, reject) => {
     finalCanvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error("Failed to export image"))),
-      "image/jpeg",
-      0.95
+      mimeType,
+      encodeQuality
     );
   });
 
-  const dataUrl = finalCanvas.toDataURL("image/jpeg", 0.95);
+  const dataUrl = finalCanvas.toDataURL(mimeType, encodeQuality);
   const histogram = computeImageHistogram(enhancedData);
 
   if (onProgress) onProgress(1.0, "Ready");

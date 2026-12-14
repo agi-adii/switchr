@@ -2,7 +2,7 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -74,14 +74,21 @@ function CompressTabSync({
   onSelectType: (t: "image" | "pdf") => void;
 }) {
   const searchParams = useSearchParams();
+  const onSelectTypeRef = useRef(onSelectType);
+  useEffect(() => {
+    onSelectTypeRef.current = onSelectType;
+  });
+  const queryKey = searchParams.toString();
+
   useEffect(() => {
     const tab = searchParams.get("tab") || searchParams.get("type");
     if (tab === "pdf") {
-      onSelectType("pdf");
+      onSelectTypeRef.current("pdf");
     } else if (tab === "image") {
-      onSelectType("image");
+      onSelectTypeRef.current("image");
     }
-  }, [searchParams, onSelectType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
   return null;
 }
 

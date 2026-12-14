@@ -3,7 +3,7 @@
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
 import { ConverterTemplate } from "@/components/converter-template";
-import { textToPdf } from "@/lib/converters/pdf-tools";
+import { textToPdf, extractTextFromPdf } from "@/lib/converters/pdf-tools";
 import {
   presentationToPdf,
   presentationToDocx,
@@ -62,6 +62,67 @@ export default function DocumentConverterPage() {
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
     const isPresentation = ext === "pptx" || ext === "ppt";
     const isDocx = ext === "docx";
+    const isPdf = ext === "pdf" || file.type === "application/pdf";
+
+    // ── 0. PDF Documents (Extract clean text / HTML / editable DOCX, or stream-compact PDF) ──
+    if (isPdf) {
+      if (toFormat === "pdf") {
+        onProgress(0.35);
+        const { PDFDocument } = await import("pdf-lib");
+        const bytes = await file.arrayBuffer();
+        const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        const outBytes = await doc.save({ useObjectStreams: true });
+        onProgress(1.0);
+        const blob = new Blob([outBytes as any], { type: "application/pdf" });
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+        };
+      }
+
+      const extractedText = await extractTextFromPdf(file, (p) => onProgress(0.1 + p * 0.55));
+
+      if (toFormat === "docx") {
+        const { Document, Packer, Paragraph, TextRun } = await import("docx");
+        const paragraphs = extractedText
+          .split(/\r?\n/)
+          .map((line) => new Paragraph({ children: [new TextRun({ text: line, size: 22 })] }));
+        const doc = new Document({ sections: [{ properties: {}, children: paragraphs }] });
+        const docxBlob = await Packer.toBlob(doc);
+        onProgress(1.0);
+        return {
+          url: URL.createObjectURL(docxBlob),
+          newSize: docxBlob.size,
+        };
+      }
+
+      if (toFormat === "html") {
+        const safeText = extractedText
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>${file.name.replace(/</g, "&lt;")}</title></head>
+<body style="font-family:Inter,system-ui,sans-serif;max-width:820px;margin:40px auto;line-height:1.65;padding:0 20px;color:#181A20;">
+<pre style="white-space:pre-wrap;font-family:inherit;">${safeText}</pre>
+</body>
+</html>`;
+        const blob = new Blob([html], { type: "text/html;charset=utf-8;" });
+        onProgress(1.0);
+        return {
+          url: URL.createObjectURL(blob),
+          newSize: blob.size,
+        };
+      }
+
+      const blob = new Blob([extractedText], { type: "text/plain;charset=utf-8;" });
+      onProgress(1.0);
+      return {
+        url: URL.createObjectURL(blob),
+        newSize: blob.size,
+      };
+    }
 
     // ── 1. PowerPoint Presentations (PPTX & PPT) ──
     if (isPresentation) {
@@ -217,9 +278,9 @@ export default function DocumentConverterPage() {
 
       <ConverterTemplate
         title="Document Converter"
-        description="Convert presentations, Word documents, and text files to clean PDFs, DOCX, and formatted files."
+        description="Convert presentations, Word documents, PDFs, and text files to clean PDFs, DOCX, TXT, and HTML."
         breadcrumbs={[{ label: "Convert", href: "/convert" }, { label: "Documents" }]}
-        accept=".pptx,.ppt,.docx,.doc,.txt,.rtf,.html,.odt"
+        accept=".pdf,application/pdf,.pptx,.ppt,.docx,.doc,.txt,.rtf,.html,.odt"
         recommendedFormats={["pdf", "docx", "txt", "html"]}
         defaultTarget="pdf"
         category="document"

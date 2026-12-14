@@ -2,11 +2,19 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
-import { jsonToCsv, csvToJson, jsonToXml, xmlToJson } from "@/lib/converters/data-converter";
+import {
+  jsonToCsv,
+  csvToJson,
+  jsonToXml,
+  xmlToJson,
+  jsonToTsv,
+  jsonToSql,
+  jsonToHtmlTable,
+} from "@/lib/converters/data-converter";
 import { FileCode, Download, Eye, UploadCloud, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { saveHistoryItem } from "@/lib/history-store";
@@ -56,14 +64,21 @@ function DataQuerySync({
   onSync: (from: "json" | "csv" | "xml", to: string) => void;
 }) {
   const searchParams = useSearchParams();
+  const onSyncRef = useRef(onSync);
+  useEffect(() => {
+    onSyncRef.current = onSync;
+  });
+  const queryKey = searchParams.toString();
+
   useEffect(() => {
     const from = searchParams.get("from")?.toLowerCase();
     const to = searchParams.get("to")?.toLowerCase();
     if (from === "json" || from === "csv" || from === "xml") {
       const defaultTo = from === "json" ? "csv" : "json";
-      onSync(from, to || defaultTo);
+      onSyncRef.current(from, to || defaultTo);
     }
-  }, [searchParams, onSync]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
   return null;
 }
 
@@ -103,7 +118,35 @@ export default function DataConverterPage() {
         return [];
       };
 
-      if (activeTab === "json" && targetFormat === "csv") {
+      const normalizeInputToRows = (): any[] => {
+        if (activeTab === "json") {
+          return toPreviewArray(JSON.parse(inputText));
+        }
+        if (activeTab === "csv") {
+          return toPreviewArray(csvToJson(inputText));
+        }
+        const parsed = xmlToJson(inputText);
+        const rootVal = parsed && typeof parsed === "object" ? Object.values(parsed)[0] : parsed;
+        const inner =
+          rootVal && typeof rootVal === "object" && !Array.isArray(rootVal) && Object.keys(rootVal).length === 1
+            ? Object.values(rootVal)[0]
+            : rootVal;
+        return toPreviewArray(inner);
+      };
+
+      if (targetFormat === "tsv") {
+        const rows = normalizeInputToRows();
+        result = jsonToTsv(JSON.stringify(rows));
+        parsedPreview = rows;
+      } else if (targetFormat === "sql") {
+        const rows = normalizeInputToRows();
+        result = jsonToSql(JSON.stringify(rows));
+        parsedPreview = rows;
+      } else if (targetFormat === "html") {
+        const rows = normalizeInputToRows();
+        result = jsonToHtmlTable(JSON.stringify(rows));
+        parsedPreview = rows;
+      } else if (activeTab === "json" && targetFormat === "csv") {
         result = jsonToCsv(inputText);
         parsedPreview = toPreviewArray(JSON.parse(inputText));
       } else if (activeTab === "json" && targetFormat === "xml") {
@@ -156,7 +199,15 @@ export default function DataConverterPage() {
 
   const handleDownload = () => {
     if (!outputText) return;
-    const mime = targetFormat === "json" ? "application/json" : targetFormat === "csv" ? "text/csv" : "application/xml";
+    const mimeMap: Record<string, string> = {
+      json: "application/json",
+      csv: "text/csv",
+      xml: "application/xml",
+      tsv: "text/tab-separated-values",
+      sql: "application/sql",
+      html: "text/html",
+    };
+    const mime = mimeMap[targetFormat] || "text/plain";
     const blob = new Blob([outputText], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -220,18 +271,27 @@ export default function DataConverterPage() {
                 <>
                   <option value="csv">CSV Spreadsheet</option>
                   <option value="xml">XML Document</option>
+                  <option value="tsv">TSV Tab-Separated</option>
+                  <option value="sql">SQL INSERT Script</option>
+                  <option value="html">HTML Table</option>
                 </>
               )}
               {activeTab === "csv" && (
                 <>
                   <option value="json">JSON Array</option>
                   <option value="xml">XML Document</option>
+                  <option value="tsv">TSV Tab-Separated</option>
+                  <option value="sql">SQL INSERT Script</option>
+                  <option value="html">HTML Table</option>
                 </>
               )}
               {activeTab === "xml" && (
                 <>
                   <option value="json">JSON Object</option>
                   <option value="csv">CSV Spreadsheet</option>
+                  <option value="tsv">TSV Tab-Separated</option>
+                  <option value="sql">SQL INSERT Script</option>
+                  <option value="html">HTML Table</option>
                 </>
               )}
             </select>

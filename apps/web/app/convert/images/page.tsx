@@ -173,11 +173,11 @@ export default function ImageConverterPage() {
 
       <ConverterTemplate
         title="Image Converter"
-        description="Convert JPG, PNG, WEBP, and Apple HEIC photos directly to PDF, JPG, or modern web formats."
+        description="Convert JPG, PNG, WEBP, SVG, ICO, and Apple HEIC photos directly to PDF, JPG, ICO, or modern web formats."
         breadcrumbs={[{ label: "Convert", href: "/convert" }, { label: "Images" }]}
-        accept="image/*,.heic,.heif"
+        accept="image/*,.heic,.heif,.ico"
         recommendedFormats={["pdf", "webp", "png", "jpg"]}
-        moreFormats={["bmp", "gif"]}
+        moreFormats={["bmp", "gif", "ico"]}
         defaultTarget="webp"
         category="image"
         advancedOptionsNode={advancedOptions}

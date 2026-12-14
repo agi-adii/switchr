@@ -140,6 +140,78 @@ export async function convertImage(
 
         if (onProgress) onProgress(0.8);
 
+        if (formatNormalized === "ico") {
+          Promise.all(
+            [16, 32, 48].map(
+              (sz) =>
+                new Promise<{ size: number; bytes: Uint8Array }>((resPng, rejPng) => {
+                  const c = document.createElement("canvas");
+                  c.width = sz;
+                  c.height = sz;
+                  const cctx = c.getContext("2d");
+                  if (!cctx) {
+                    rejPng(new Error("Canvas context unavailable for ICO generation"));
+                    return;
+                  }
+                  cctx.imageSmoothingEnabled = true;
+                  cctx.imageSmoothingQuality = "high";
+                  cctx.drawImage(img, 0, 0, sz, sz);
+                  c.toBlob((b) => {
+                    if (!b) {
+                      rejPng(new Error("Failed to encode ICO frame"));
+                      return;
+                    }
+                    b.arrayBuffer()
+                      .then((ab) => resPng({ size: sz, bytes: new Uint8Array(ab) }))
+                      .catch(rejPng);
+                  }, "image/png");
+                })
+            )
+          )
+            .then((frames) => {
+              const count = frames.length;
+              const headerSize = 6 + count * 16;
+              const totalSize =
+                headerSize + frames.reduce((acc, f) => acc + f.bytes.byteLength, 0);
+              const icoBytes = new Uint8Array(totalSize);
+              const view = new DataView(icoBytes.buffer);
+              view.setUint16(0, 0, true);     // reserved
+              view.setUint16(2, 1, true);     // type = 1 (ICO)
+              view.setUint16(4, count, true); // frame count
+
+              let dataOffset = headerSize;
+              frames.forEach((frame, idx) => {
+                const entryPos = 6 + idx * 16;
+                icoBytes[entryPos] = frame.size;     // width
+                icoBytes[entryPos + 1] = frame.size; // height
+                icoBytes[entryPos + 2] = 0;          // palette
+                icoBytes[entryPos + 3] = 0;          // reserved
+                view.setUint16(entryPos + 4, 1, true);  // color planes
+                view.setUint16(entryPos + 6, 32, true); // bpp
+                view.setUint32(entryPos + 8, frame.bytes.byteLength, true);
+                view.setUint32(entryPos + 12, dataOffset, true);
+                icoBytes.set(frame.bytes, dataOffset);
+                dataOffset += frame.bytes.byteLength;
+              });
+
+              const icoBlob = new Blob([icoBytes], { type: "image/x-icon" });
+              URL.revokeObjectURL(objectUrl);
+              if (onProgress) onProgress(1.0);
+              resolve({
+                blob: icoBlob,
+                url: URL.createObjectURL(icoBlob),
+                newSize: icoBlob.size,
+                width: 48,
+                height: 48,
+              });
+            })
+            .catch((icoErr) => {
+              URL.revokeObjectURL(objectUrl);
+              reject(icoErr);
+            });
+          return;
+        }
+
         if (formatNormalized === "gif") {
           import("gifenc")
             .then(({ GIFEncoder, quantize, applyPalette }) => {

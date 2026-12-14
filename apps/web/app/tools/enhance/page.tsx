@@ -142,6 +142,9 @@ export default function PhotoEnhancerPage() {
   const [settings, setSettings] = useState<EnhanceSettings>({
     ...ENHANCE_PRESETS.magic,
   });
+  const latestSettingsRef = useRef<EnhanceSettings>({
+    ...ENHANCE_PRESETS.magic,
+  });
 
   const [exportFormat, setExportFormat] = useState<"jpg" | "png" | "webp">("jpg");
   const [exportScale, setExportScale] = useState<1 | 2 | 4>(1);
@@ -156,7 +159,8 @@ export default function PhotoEnhancerPage() {
       file: File | Blob,
       currentSettings: EnhanceSettings,
       scale: 1 | 2 | 4,
-      method: "real-esrgan" | "bicubic" = upscaleMethod
+      method: "real-esrgan" | "bicubic" = upscaleMethod,
+      format: "jpg" | "png" | "webp" = exportFormat
     ) => {
       setIsProcessing(true);
       setProgress(0.1);
@@ -170,6 +174,7 @@ export default function PhotoEnhancerPage() {
           ...currentSettings,
           scale,
           upscaleMethod: method,
+          outputFormat: format,
         };
 
         const res = await enhanceImageFile(file, activeSettings, (p, text) => {
@@ -190,7 +195,7 @@ export default function PhotoEnhancerPage() {
         setStatusMessage("");
       }
     },
-    [upscaleMethod]
+    [upscaleMethod, exportFormat]
   );
 
   // Load a file into workspace
@@ -274,8 +279,9 @@ export default function PhotoEnhancerPage() {
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const calibratedSettings = autoCalibrateImage(imgData);
 
+      latestSettingsRef.current = calibratedSettings;
       setSettings(calibratedSettings);
-      await runEnhancement(selectedFile, calibratedSettings, exportScale);
+      await runEnhancement(selectedFile, calibratedSettings, exportScale, upscaleMethod, exportFormat);
       toast.success("AI accurately calibrated all components!", { id: toastId });
     } catch (err: any) {
       console.error(err);
@@ -286,41 +292,57 @@ export default function PhotoEnhancerPage() {
   // Switch preset
   const handleSelectPreset = (presetKey: keyof typeof ENHANCE_PRESETS) => {
     const newSettings = { ...ENHANCE_PRESETS[presetKey], scale: exportScale };
+    latestSettingsRef.current = newSettings;
     setSettings(newSettings);
     if (selectedFile) {
-      runEnhancement(selectedFile, newSettings, exportScale, upscaleMethod);
+      runEnhancement(selectedFile, newSettings, exportScale, upscaleMethod, exportFormat);
     }
+  };
+
+  // Debounced execution using latestSettingsRef (supports mouse drag, single track click, touch, and keyboard arrows)
+  const sliderTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const scheduleLatestEnhancement = () => {
+    if (!selectedFile) return;
+    if (sliderTimeoutRef.current) clearTimeout(sliderTimeoutRef.current);
+    sliderTimeoutRef.current = setTimeout(() => {
+      runEnhancement(
+        selectedFile,
+        latestSettingsRef.current,
+        exportScale,
+        upscaleMethod,
+        exportFormat
+      );
+    }, 140);
   };
 
   // Adjust a component slider
   const handleComponentChange = (field: keyof EnhanceSettings, value: number) => {
     const updated: EnhanceSettings = {
-      ...settings,
+      ...latestSettingsRef.current,
       preset: "custom",
       [field]: value,
     };
+    latestSettingsRef.current = updated;
     setSettings(updated);
+    scheduleLatestEnhancement();
   };
 
-  // Debounced execution when sliders finish moving
-  const sliderTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const handleSliderCommit = () => {
-    if (!selectedFile) return;
-    if (sliderTimeoutRef.current) clearTimeout(sliderTimeoutRef.current);
-    sliderTimeoutRef.current = setTimeout(() => {
-      runEnhancement(selectedFile, settings, exportScale, upscaleMethod);
-    }, 120);
+    scheduleLatestEnhancement();
   };
 
   // Reset all components to neutral
   const handleResetComponents = () => {
-    setSettings({ ...DEFAULT_SETTINGS, scale: exportScale });
+    const resetSettings = { ...DEFAULT_SETTINGS, scale: exportScale };
+    latestSettingsRef.current = resetSettings;
+    setSettings(resetSettings);
     if (selectedFile) {
       runEnhancement(
         selectedFile,
-        { ...DEFAULT_SETTINGS, scale: exportScale },
+        resetSettings,
         exportScale,
-        upscaleMethod
+        upscaleMethod,
+        exportFormat
       );
     }
     toast.info("Reset all components to neutral");
@@ -330,7 +352,7 @@ export default function PhotoEnhancerPage() {
   const handleScaleChange = (scale: 1 | 2 | 4) => {
     setExportScale(scale);
     if (selectedFile) {
-      runEnhancement(selectedFile, settings, scale, upscaleMethod);
+      runEnhancement(selectedFile, latestSettingsRef.current, scale, upscaleMethod, exportFormat);
     }
   };
 
@@ -338,7 +360,15 @@ export default function PhotoEnhancerPage() {
   const handleMethodChange = (method: "real-esrgan" | "bicubic") => {
     setUpscaleMethod(method);
     if (selectedFile && exportScale > 1) {
-      runEnhancement(selectedFile, settings, exportScale, method);
+      runEnhancement(selectedFile, latestSettingsRef.current, exportScale, method, exportFormat);
+    }
+  };
+
+  // Switch output MIME format (JPEG / PNG / WebP) and re-encode output
+  const handleFormatChange = (nextFmt: "jpg" | "png" | "webp") => {
+    setExportFormat(nextFmt);
+    if (selectedFile) {
+      runEnhancement(selectedFile, latestSettingsRef.current, exportScale, upscaleMethod, nextFmt);
     }
   };
 
@@ -1001,7 +1031,7 @@ export default function PhotoEnhancerPage() {
                   <span className="font-bold text-muted-foreground">Format:</span>
                   <select
                     value={exportFormat}
-                    onChange={(e) => setExportFormat(e.target.value as any)}
+                    onChange={(e) => handleFormatChange(e.target.value as "jpg" | "png" | "webp")}
                     className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[#181A20] font-semibold text-xs cursor-pointer"
                   >
                     <option value="jpg" className="bg-white text-[#181A20]">JPEG Photo</option>

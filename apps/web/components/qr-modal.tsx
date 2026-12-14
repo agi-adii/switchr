@@ -19,6 +19,15 @@ export function QrModal({ isOpen, onClose, fileName, fileUrl, fileSize }: Props)
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (isOpen && fileUrl) {
       // In web apps, object URLs or current origin links can be transferred
       const downloadLink = typeof window !== "undefined" ? window.location.href : fileUrl;

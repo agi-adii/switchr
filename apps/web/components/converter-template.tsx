@@ -63,21 +63,26 @@ interface Props {
 }
 
 function ConverterQuerySync({
-  recommendedFormats,
-  moreFormats,
   onSync,
 }: {
-  recommendedFormats: string[];
-  moreFormats: string[];
+  recommendedFormats?: string[];
+  moreFormats?: string[];
   onSync: (params: { from: string | null; to: string | null; mode: string | null }) => void;
 }) {
   const searchParams = useSearchParams();
+  const onSyncRef = useRef(onSync);
+  useEffect(() => {
+    onSyncRef.current = onSync;
+  });
+  const queryKey = searchParams.toString();
+
   useEffect(() => {
     const from = searchParams.get("from")?.toLowerCase() || null;
     const to = searchParams.get("to")?.toLowerCase() || null;
     const mode = searchParams.get("mode")?.toLowerCase() || null;
-    onSync({ from, to, mode });
-  }, [searchParams, recommendedFormats, moreFormats, onSync]);
+    onSyncRef.current({ from, to, mode });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
   return null;
 }
 
@@ -174,9 +179,9 @@ export function ConverterTemplate({
     setProgress(0.1);
     setStageText("Analyzing file...");
 
-    try {
-      setTimeout(() => setStageText("Processing in browser..."), 350);
+    const stageTimer = setTimeout(() => setStageText("Processing in browser..."), 350);
 
+    try {
       const onProgressCb = (p: number) => {
         setProgress(Math.max(0.15, p));
         if (p > 0.8) setStageText("Finalizing output...");
@@ -187,6 +192,7 @@ export function ConverterTemplate({
           ? await onConvertMultiple(files, selectedFormat, onProgressCb)
           : await onConvert(files[0], selectedFormat, onProgressCb);
 
+      clearTimeout(stageTimer);
       setStageText("Completed!");
       setProgress(1.0);
       setResult(res);
@@ -216,6 +222,8 @@ export function ConverterTemplate({
       setStage("error");
       setErrorMsg(err.message || "Failed to convert file. Please check file format.");
       toast.error("Conversion failed: " + (err.message || "Unknown error"));
+    } finally {
+      clearTimeout(stageTimer);
     }
   };
 

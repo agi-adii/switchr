@@ -60,32 +60,38 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       window.addEventListener("offline", handleOffline);
 
       // Register Service Worker in production or supporting environments
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
-          navigator.serviceWorker
-            .register("/sw.js")
-            .then((reg) => {
-              // Check for SW updates
-              reg.addEventListener("updatefound", () => {
-                const installingWorker = reg.installing;
-                if (installingWorker) {
-                  installingWorker.addEventListener("statechange", () => {
-                    if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
-                      toast.info("A new version of Switchr is ready. Refresh to update!", {
-                        action: {
-                          label: "Refresh",
-                          onClick: () => window.location.reload(),
-                        },
-                      });
-                    }
-                  });
-                }
-              });
-            })
-            .catch(() => {
-              // SW registration might be disabled in dev mode, gracefully ignore
+      const registerServiceWorker = () => {
+        navigator.serviceWorker
+          .register("/sw.js")
+          .then((reg) => {
+            // Check for SW updates
+            reg.addEventListener("updatefound", () => {
+              const installingWorker = reg.installing;
+              if (installingWorker) {
+                installingWorker.addEventListener("statechange", () => {
+                  if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+                    toast.info("A new version of Switchr is ready. Refresh to update!", {
+                      action: {
+                        label: "Refresh",
+                        onClick: () => window.location.reload(),
+                      },
+                    });
+                  }
+                });
+              }
             });
-        });
+          })
+          .catch(() => {
+            // SW registration might be disabled in dev mode, gracefully ignore
+          });
+      };
+
+      if ("serviceWorker" in navigator) {
+        if (document.readyState === "complete") {
+          registerServiceWorker();
+        } else {
+          window.addEventListener("load", registerServiceWorker, { once: true });
+        }
       }
 
       // Capture beforeinstallprompt
@@ -108,6 +114,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       return () => {
         window.removeEventListener("online", handleOnline);
         window.removeEventListener("offline", handleOffline);
+        window.removeEventListener("load", registerServiceWorker);
         window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
         window.removeEventListener("appinstalled", handleAppInstalled);
       };

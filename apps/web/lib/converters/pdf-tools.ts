@@ -647,5 +647,72 @@ export async function compressPdf(
   return pdf.output("blob");
 }
 
+export async function extractTextFromPdf(
+  file: File,
+  onProgress?: (progress: number) => void
+): Promise<string> {
+  const pdfjs = await getPdfJs();
+  const buffer = await file.arrayBuffer();
+  let pdfDoc;
+  try {
+    const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
+    pdfDoc = await loadingTask.promise;
+  } catch (err: any) {
+    if (
+      err?.name === "PasswordException" ||
+      err?.code === 1 ||
+      (err?.message && err.message.toLowerCase().includes("password"))
+    ) {
+      throw new Error(
+        "This PDF is password-protected. Please unlock it first in PDF Tools -> Unlock PDF before extracting text."
+      );
+    }
+    throw new Error("Could not read PDF document. Please verify it is a valid PDF file.");
+  }
+
+  const totalPages = pdfDoc.numPages;
+  const pageBlocks: string[] = [];
+
+  for (let p = 1; p <= totalPages; p++) {
+    const page = await pdfDoc.getPage(p);
+    const textContent = await page.getTextContent();
+    const lines: string[] = [];
+    let currentLine = "";
+    let lastY: number | null = null;
+
+    for (const rawItem of textContent.items as any[]) {
+      if (typeof rawItem?.str !== "string") continue;
+      const y = Array.isArray(rawItem.transform) ? Number(rawItem.transform[5]) : null;
+      if (lastY !== null && y !== null && Math.abs(y - lastY) > 4 && currentLine.trim()) {
+        lines.push(currentLine.trim());
+        currentLine = "";
+      }
+      currentLine += (currentLine && !currentLine.endsWith(" ") && rawItem.str ? " " : "") + rawItem.str;
+      if (rawItem.hasEOL) {
+        if (currentLine.trim()) lines.push(currentLine.trim());
+        currentLine = "";
+        lastY = null;
+      } else if (y !== null) {
+        lastY = y;
+      }
+    }
+
+    if (currentLine.trim()) {
+      lines.push(currentLine.trim());
+    }
+
+    const pageText = lines.join("\n").trim();
+    if (totalPages > 1) {
+      pageBlocks.push(`--- Page ${p} ---\n${pageText || "(No selectable text on this page)"}`);
+    } else if (pageText) {
+      pageBlocks.push(pageText);
+    }
+
+    if (onProgress) onProgress(p / totalPages);
+  }
+
+  return pageBlocks.join("\n\n").trim() || "(No selectable text found in this PDF — it may be a scanned image PDF.)";
+}
+
 
 

@@ -20,11 +20,20 @@ export function PreviewModal({ isOpen, onClose, fileName, fileUrl, format, fileS
   const [loadingText, setLoadingText] = useState(false);
 
   const fmt = format.toLowerCase();
-  const isImage = ["jpg", "jpeg", "png", "webp", "gif", "svg", "bmp"].includes(fmt);
-  const isAudio = ["mp3", "wav", "ogg", "aac"].includes(fmt);
-  const isVideo = ["mp4", "webm", "mov"].includes(fmt);
-  const isTextData = ["txt", "json", "csv", "xml", "html"].includes(fmt);
+  const isImage = ["jpg", "jpeg", "png", "webp", "avif", "gif", "svg", "bmp", "ico"].includes(fmt);
+  const isAudio = ["mp3", "wav", "ogg", "aac", "flac", "m4a"].includes(fmt);
+  const isVideo = ["mp4", "webm", "mov", "mkv"].includes(fmt);
+  const isTextData = ["txt", "json", "csv", "tsv", "sql", "xml", "html"].includes(fmt);
   const isPdf = fmt === "pdf";
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (isOpen && isTextData && (file || fileUrl)) {

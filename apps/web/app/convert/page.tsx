@@ -181,7 +181,7 @@ const ALL_SUITE_TOOLS: SuiteToolItem[] = [
     id: "video-to-gif",
     title: "Video to GIF Maker",
     desc: "Transform MP4, MOV, and WebM video recordings or clips into lightweight, looping animated GIF images.",
-    href: "/convert/mp4-to-gif",
+    href: "/convert/video-to-gif",
     icon: Video,
     accent: "#E11D48",
     buttonText: "Create Animated GIF",
@@ -233,7 +233,7 @@ export interface ConversionCardItem {
   href: string;
 }
 
-const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
+const RAW_CONVERSIONS_LIST: ConversionCardItem[] = [
   /* ── 1. Top High-Frequency Converters & PDF Suite ── */
   ...PSEO_PAIRS.slice(0, 11).map((pair) => ({
     id: `pseo-${pair.slug}`,
@@ -319,7 +319,7 @@ const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
     category: "PDF",
     filterCategory: "pdf",
     subtitle: "Shrink heavy PDF documents down to email-friendly file sizes with calibrated quality and real-time size reduction.",
-    href: "/compress",
+    href: "/compress?tab=pdf",
   },
   {
     id: "pdf-merger-tool",
@@ -335,7 +335,7 @@ const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
     category: "PDF",
     filterCategory: "pdf",
     subtitle: "Render multi-page PDF documents into modern, highly compressed WebP images with transparent background support.",
-    href: "/convert/documents",
+    href: "/pdf-tools?tab=pdfToImage",
   },
   {
     id: "pdf-to-txt-extract",
@@ -941,7 +941,7 @@ const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
     category: "IMAGE",
     filterCategory: "image",
     subtitle: "Convert PNG logos and graphics into multi-resolution Windows ICO favicon files for websites.",
-    href: "/convert/images",
+    href: "/convert/images?from=png&to=ico",
   },
   {
     id: "dev-jpg-to-ico",
@@ -949,7 +949,7 @@ const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
     category: "IMAGE",
     filterCategory: "image",
     subtitle: "Turn photos and JPEG images into clean, crisp website favicon ICO icons.",
-    href: "/convert/images",
+    href: "/convert/images?from=jpg&to=ico",
   },
   {
     id: "dev-svg-to-ico",
@@ -957,7 +957,7 @@ const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
     category: "IMAGE",
     filterCategory: "image",
     subtitle: "Rasterize vector SVG artwork directly into standard multi-size desktop ICO icons.",
-    href: "/convert/images",
+    href: "/convert/images?from=svg&to=ico",
   },
   {
     id: "dev-ico-to-png",
@@ -1195,6 +1195,20 @@ const ALL_CONVERSIONS_LIST: ConversionCardItem[] = [
   },
 ];
 
+// Deduplicate by normalized title so dedicated /convert/[pair] static cards always take precedence over generic studio fallback cards
+const ALL_CONVERSIONS_LIST: ConversionCardItem[] = (() => {
+  const seenTitles = new Set<string>();
+  const unique: ConversionCardItem[] = [];
+  for (const item of RAW_CONVERSIONS_LIST) {
+    const normTitle = item.title.toLowerCase().replace(/\s+/g, " ").trim();
+    if (!seenTitles.has(normTitle)) {
+      seenTitles.add(normTitle);
+      unique.push(item);
+    }
+  }
+  return unique;
+})();
+
 const containerVariants = {
   hidden: {},
   show: {
@@ -1367,7 +1381,7 @@ export default function ConvertHubPage() {
           key={`${selectedConvCategory}-${searchQuery}`}
           className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="show"
         >
           {filteredConversions.map((conv) => (
@@ -1450,7 +1464,7 @@ export default function ConvertHubPage() {
           key={selectedSuiteCategory}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
           variants={containerVariants}
-          initial="hidden"
+          initial={false}
           animate="show"
         >
           {filteredSuiteTools.map((tool) => {

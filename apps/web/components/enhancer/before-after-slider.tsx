@@ -42,6 +42,7 @@ export function BeforeAfterSlider({
     (clientX: number) => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return;
       const x = clientX - rect.left;
       const pct = Math.max(0, Math.min(100, (x / rect.width) * 100));
       setSliderPos(pct);
@@ -51,7 +52,7 @@ export function BeforeAfterSlider({
 
   const handleTouchMove = useCallback(
     (e: TouchEvent) => {
-      if (!isDragging) return;
+      if (!isDragging || e.touches.length === 0) return;
       handleMove(e.touches[0].clientX);
     },
     [isDragging, handleMove]
@@ -165,9 +166,15 @@ export function BeforeAfterSlider({
       {viewMode === "slider" ? (
         <div
           ref={containerRef}
-          onMouseDown={() => setIsDragging(true)}
-          onTouchStart={() => setIsDragging(true)}
-          className="relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[560px] rounded-3xl border border-border bg-neutral-950 overflow-hidden select-none cursor-ew-resize shadow-lg group"
+          onMouseDown={(e) => {
+            setIsDragging(true);
+            handleMove(e.clientX);
+          }}
+          onTouchStart={(e) => {
+            setIsDragging(true);
+            if (e.touches.length > 0) handleMove(e.touches[0].clientX);
+          }}
+          className="relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[560px] rounded-3xl border border-border bg-neutral-950 overflow-hidden select-none touch-none cursor-ew-resize shadow-lg group"
         >
           {/* Zoom container */}
           <div

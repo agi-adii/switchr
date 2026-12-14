@@ -24,7 +24,8 @@ import {
   Image as ImageIcon,
   Download,
   Trash2,
-  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   FilePlus2,
   RotateCw,
   Layers,
@@ -126,20 +127,27 @@ type PdfToolTab = "images" | "pdfToImage" | "protect" | "unlock" | "text" | "pag
 
 function PdfTabSync({ onSelectTab }: { onSelectTab: (t: PdfToolTab) => void }) {
   const searchParams = useSearchParams();
+  const onSelectTabRef = useRef(onSelectTab);
+  useEffect(() => {
+    onSelectTabRef.current = onSelectTab;
+  });
+  const queryKey = searchParams.toString();
+
   useEffect(() => {
     const tab = searchParams.get("tab");
     if (tab === "pdf-to-image" || tab === "pdfToImage") {
-      onSelectTab("pdfToImage");
+      onSelectTabRef.current("pdfToImage");
     } else if (tab === "protect" || tab === "protect-pdf") {
-      onSelectTab("protect");
+      onSelectTabRef.current("protect");
     } else if (tab === "unlock" || tab === "unlock-pdf") {
-      onSelectTab("unlock");
+      onSelectTabRef.current("unlock");
     } else if (tab === "text" || tab === "text-to-pdf") {
-      onSelectTab("text");
+      onSelectTabRef.current("text");
     } else if (tab === "images" || tab === "images-to-pdf") {
-      onSelectTab("images");
+      onSelectTabRef.current("images");
     }
-  }, [searchParams, onSelectTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
   return null;
 }
 
@@ -236,6 +244,7 @@ export default function PdfToolsPage() {
       }
       return next;
     });
+    setGeneratedPdfUrl(null);
   };
 
   const handleGenerateImagesPdf = async () => {
@@ -684,7 +693,24 @@ export default function PdfToolsPage() {
 
       {/* Tab 1: Images to PDF */}
       {activeTab === "images" && (
-        <div className="glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingPdf(true);
+          }}
+          onDragLeave={() => setIsDraggingPdf(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingPdf(false);
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              setImages((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
+              setGeneratedPdfUrl(null);
+            }
+          }}
+          className={`glass-surface relative rounded-3xl p-6 sm:p-8 space-y-6 overflow-hidden transition-all ${
+            isDraggingPdf ? "ring-4 ring-[#EE5448]/15 border-[#EE5448]" : ""
+          }`}
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <div className="flex items-center gap-2">
@@ -755,14 +781,25 @@ export default function PdfToolsPage() {
 
                       <div className="flex items-center gap-1 shrink-0 ml-2">
                         <button
+                          type="button"
                           disabled={idx === 0}
                           onClick={() => moveImage(idx, "up")}
                           className="p-1 rounded hover:bg-slate-200 text-slate-500 disabled:opacity-30 cursor-pointer transition-colors"
-                          title="Move up"
+                          title="Move earlier"
                         >
-                          <ArrowUpDown className="w-3.5 h-3.5" />
+                          <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          type="button"
+                          disabled={idx === images.length - 1}
+                          onClick={() => moveImage(idx, "down")}
+                          className="p-1 rounded hover:bg-slate-200 text-slate-500 disabled:opacity-30 cursor-pointer transition-colors"
+                          title="Move later"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => removeImage(idx)}
                           className="p-1 rounded hover:bg-red-50 text-slate-500 hover:text-red-600 cursor-pointer transition-colors"
                           title="Remove"
@@ -777,7 +814,11 @@ export default function PdfToolsPage() {
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <button
-                  onClick={() => setImages([])}
+                  type="button"
+                  onClick={() => {
+                    setImages([]);
+                    setGeneratedPdfUrl(null);
+                  }}
                   className="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-[#181A20] cursor-pointer transition-colors"
                 >
                   Clear All
@@ -1210,8 +1251,22 @@ export default function PdfToolsPage() {
 
           {!protectFile ? (
             <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingPdf(true);
+              }}
+              onDragLeave={() => setIsDraggingPdf(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingPdf(false);
+                if (e.dataTransfer.files?.[0]) {
+                  handleSelectProtectFile(e.dataTransfer.files[0]);
+                }
+              }}
               onClick={() => protectFileInputRef.current?.click()}
-              className="glass-dropzone rounded-3xl p-8 text-center cursor-pointer group"
+              className={`glass-dropzone rounded-3xl p-8 text-center cursor-pointer group ${
+                isDraggingPdf ? "glass-dropzone-active" : ""
+              }`}
             >
               <div className="glass-specular" />
               <input
@@ -1423,8 +1478,22 @@ export default function PdfToolsPage() {
 
           {!unlockFile ? (
             <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingPdf(true);
+              }}
+              onDragLeave={() => setIsDraggingPdf(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingPdf(false);
+                if (e.dataTransfer.files?.[0]) {
+                  handleSelectUnlockFile(e.dataTransfer.files[0]);
+                }
+              }}
               onClick={() => unlockFileInputRef.current?.click()}
-              className="glass-dropzone rounded-3xl p-8 text-center cursor-pointer group"
+              className={`glass-dropzone rounded-3xl p-8 text-center cursor-pointer group ${
+                isDraggingPdf ? "glass-dropzone-active" : ""
+              }`}
             >
               <div className="glass-specular" />
               <input
@@ -1613,7 +1682,7 @@ export default function PdfToolsPage() {
               </div>
               <a
                 href={generatedPdfUrl}
-                download="switchr-document.pdf"
+                download={`${(textTitle.trim() || "switchr-document").replace(/[^a-zA-Z0-9._ -]/g, "_")}.pdf`}
                 className="py-2 px-4 bg-[#189B6E] text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-[#14835d] transition-colors shadow-sm"
               >
                 Download PDF
