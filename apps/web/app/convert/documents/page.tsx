@@ -60,7 +60,8 @@ export default function DocumentConverterPage() {
     onProgress: (p: number) => void
   ) => {
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
-    const isPresentation = ext === "pptx" || ext === "ppt";
+    const isPresentation =
+      ext === "pptx" || ext === "ppt" || ext === "ppsx" || ext === "pps" || ext === "potx";
     const isDocx = ext === "docx";
     const isPdf = ext === "pdf" || file.type === "application/pdf";
 
@@ -280,7 +281,7 @@ export default function DocumentConverterPage() {
         title="Document Converter"
         description="Convert presentations, Word documents, PDFs, and text files to clean PDFs, DOCX, TXT, and HTML."
         breadcrumbs={[{ label: "Convert", href: "/convert" }, { label: "Documents" }]}
-        accept=".pdf,application/pdf,.pptx,.ppt,.docx,.doc,.txt,.rtf,.html,.odt"
+        accept=".pdf,application/pdf,.pptx,.ppt,.ppsx,.pps,.potx,.docx,.doc,.txt,.rtf,.html,.odt"
         recommendedFormats={["pdf", "docx", "txt", "html"]}
         defaultTarget="pdf"
         category="document"

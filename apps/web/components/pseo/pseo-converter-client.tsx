@@ -164,7 +164,13 @@ export function PseoConverterClient({ pair }: Props) {
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
     const targetFmt = toFormat.toLowerCase();
     const cleanBase = file.name.replace(/\.[^/.]+$/, "") || "document";
-    const isPpt = ext === "pptx" || ext === "ppt";
+    const isPpt =
+      ext === "pptx" ||
+      ext === "ppt" ||
+      ext === "ppsx" ||
+      ext === "pps" ||
+      ext === "potx" ||
+      pair.fromFormat.toLowerCase().includes("ppt");
     const isDocx = ext === "docx";
     const isHtml = ext === "html" || ext === "htm";
     const isDataExt = ext === "json" || ext === "csv" || ext === "xml";

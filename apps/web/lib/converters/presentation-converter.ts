@@ -23,6 +23,8 @@ export interface PresentationSlide {
     dataUrl: string;
     mimeType: string;
     uint8Array?: Uint8Array;
+    pdfFormat?: "PNG" | "JPEG" | "WEBP" | null;
+    docxType?: "png" | "jpg" | "gif" | null;
     width?: number;
     height?: number;
   }>;
@@ -38,11 +40,122 @@ export interface ParsedPresentation {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 0. XML, Path, and Binary Media Helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+function getTags(parent: globalThis.Document | Element, localName: string): Element[] {
+  if (typeof parent.getElementsByTagNameNS === "function") {
+    const nsNodes = parent.getElementsByTagNameNS("*", localName);
+    if (nsNodes && nsNodes.length > 0) {
+      return Array.from(nsNodes);
+    }
+  }
+  const directNodes = parent.getElementsByTagName(localName);
+  if (directNodes && directNodes.length > 0) {
+    return Array.from(directNodes);
+  }
+  return [];
+}
+
+function getAttr(el: Element, localName: string): string {
+  const direct = el.getAttribute(localName);
+  if (direct !== null) return direct;
+  const commonPrefixes = ["r", "w", "a", "p"];
+  for (const prefix of commonPrefixes) {
+    const prefixed = el.getAttribute(`${prefix}:${localName}`);
+    if (prefixed !== null) return prefixed;
+  }
+  if (el.attributes) {
+    for (let i = 0; i < el.attributes.length; i++) {
+      const attr = el.attributes[i];
+      if (
+        attr.localName === localName ||
+        attr.name === localName ||
+        attr.name.endsWith(`:${localName}`)
+      ) {
+        return attr.value;
+      }
+    }
+  }
+  return "";
+}
+
+function resolveZipPath(baseDir: string, target: string): string {
+  const normalizedTarget = target.replace(/\\/g, "/").trim();
+  if (!normalizedTarget) return "";
+  if (normalizedTarget.startsWith("/")) {
+    return normalizedTarget.replace(/^\/+/, "");
+  }
+  const baseParts = baseDir ? baseDir.split("/").filter(Boolean) : [];
+  const targetParts = normalizedTarget.split("/").filter(Boolean);
+  const stack = [...baseParts];
+  for (const part of targetParts) {
+    if (part === ".") continue;
+    if (part === "..") {
+      stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+  return stack.join("/");
+}
+
+function detectRasterImage(bytes: Uint8Array): {
+  mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+  pdfFormat: "PNG" | "JPEG" | "WEBP" | null;
+  docxType: "png" | "jpg" | "gif" | null;
+} | null {
+  if (!bytes || bytes.length < 12) return null;
+  // PNG: 89 50 4E 47
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return { mimeType: "image/png", pdfFormat: "PNG", docxType: "png" };
+  }
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { mimeType: "image/jpeg", pdfFormat: "JPEG", docxType: "jpg" };
+  }
+  // GIF: 47 49 46 38
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+    return { mimeType: "image/gif", pdfFormat: null, docxType: "gif" };
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { mimeType: "image/webp", pdfFormat: "WEBP", docxType: null };
+  }
+  return null;
+}
+
+function sanitizeText(text: string): string {
+  return text
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 1. PPTX OpenXML Parsing
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function parsePptx(file: File): Promise<ParsedPresentation> {
-  const zip = await JSZip.loadAsync(file);
+  const buffer = await file.arrayBuffer();
+  const zip = await JSZip.loadAsync(buffer);
   const domParser = new DOMParser();
 
   // 1. Determine presentation dimensions from ppt/presentation.xml
@@ -55,14 +168,18 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
     try {
       const presXml = await presXmlFile.async("text");
       const presDoc = domParser.parseFromString(presXml, "text/xml");
-      const sldSz = presDoc.getElementsByTagName("p:sldSz")[0];
+      const sldSz = getTags(presDoc, "sldSz")[0];
       if (sldSz) {
-        const cx = parseInt(sldSz.getAttribute("cx") || "9144000", 10);
-        const cy = parseInt(sldSz.getAttribute("cy") || "5143500", 10);
+        const cx = parseInt(getAttr(sldSz, "cx") || "9144000", 10);
+        const cy = parseInt(getAttr(sldSz, "cy") || "5143500", 10);
         // 1 inch = 914400 EMUs, 1 mm = 36000 EMUs
-        widthMm = Math.round(cx / 36000);
-        heightMm = Math.round(cy / 36000);
-        orientation = widthMm >= heightMm ? "landscape" : "portrait";
+        const parsedW = Math.round(cx / 36000);
+        const parsedH = Math.round(cy / 36000);
+        if (parsedW >= 50 && parsedW <= 1000 && parsedH >= 50 && parsedH <= 1000) {
+          widthMm = parsedW;
+          heightMm = parsedH;
+          orientation = widthMm >= heightMm ? "landscape" : "portrait";
+        }
       }
     } catch (e) {
       console.warn("Could not parse presentation.xml dimensions:", e);
@@ -100,7 +217,7 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
     const bodyParagraphs: string[] = [];
 
     // Parse slide image relationships (ppt/slides/_rels/slideX.xml.rels)
-    const slideRelPath = slidePath.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels";
+    const slideRelPath = slidePath.replace(/^ppt\/slides\//i, "ppt/slides/_rels/") + ".rels";
     const slideRelsFile = zip.file(slideRelPath);
     const imageTargetMap: Record<string, string> = {};
 
@@ -108,14 +225,16 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
       try {
         const sRelsXml = await slideRelsFile.async("text");
         const sRelsDoc = domParser.parseFromString(sRelsXml, "text/xml");
-        const rels = sRelsDoc.getElementsByTagName("Relationship");
+        const rels = getTags(sRelsDoc, "Relationship");
         for (let r = 0; r < rels.length; r++) {
-          const id = rels[r].getAttribute("Id");
-          const target = rels[r].getAttribute("Target");
-          const type = rels[r].getAttribute("Type");
-          if (id && target && type && type.includes("image")) {
-            const cleanTarget = target.replace(/^\.\.\//, "ppt/");
-            imageTargetMap[id] = cleanTarget;
+          const id = getAttr(rels[r], "Id");
+          const target = getAttr(rels[r], "Target");
+          const type = getAttr(rels[r], "Type");
+          if (id && target && type && type.toLowerCase().includes("image")) {
+            const cleanTarget = resolveZipPath("ppt/slides", target);
+            if (cleanTarget) {
+              imageTargetMap[id] = cleanTarget;
+            }
           }
         }
       } catch (e) {
@@ -123,30 +242,30 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
       }
     }
 
-    // Extract shapes (<p:sp>)
-    const shapes = slideDoc.getElementsByTagName("p:sp");
+    // Extract shapes (<p:sp> or <sp>)
+    const shapes = getTags(slideDoc, "sp");
     for (let spIdx = 0; spIdx < shapes.length; spIdx++) {
       const sp = shapes[spIdx];
 
-      const ph = sp.getElementsByTagName("p:ph")[0];
-      const phType = ph ? ph.getAttribute("type") || "" : "";
+      const ph = getTags(sp, "ph")[0];
+      const phType = ph ? getAttr(ph, "type") : "";
       const isTitleShape =
         phType === "title" || phType === "ctrTitle" || (!slideTitle && spIdx === 0);
       const isSubTitleShape = phType === "subTitle";
 
-      const txBody = sp.getElementsByTagName("p:txBody")[0];
+      const txBody = getTags(sp, "txBody")[0];
       if (!txBody) continue;
 
-      const paragraphs = txBody.getElementsByTagName("a:p");
+      const paragraphs = getTags(txBody, "p");
       for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
         const p = paragraphs[pIdx];
 
-        const textRuns = p.getElementsByTagName("a:t");
+        const textRuns = getTags(p, "t");
         let paraText = "";
         for (let t = 0; t < textRuns.length; t++) {
           paraText += textRuns[t].textContent || "";
         }
-        paraText = paraText.trim();
+        paraText = sanitizeText(paraText);
         if (!paraText) continue;
 
         if (isTitleShape && !slideTitle) {
@@ -154,12 +273,18 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
         } else if (isSubTitleShape) {
           subtitles.push(paraText);
         } else {
-          const pPr = p.getElementsByTagName("a:pPr")[0];
-          const lvl = pPr ? parseInt(pPr.getAttribute("lvl") || "0", 10) : 0;
-          const hasBuChar = pPr?.getElementsByTagName("a:buChar").length || 0;
-          const hasBuAutoNum = pPr?.getElementsByTagName("a:buAutoNum").length || 0;
+          const pPr = getTags(p, "pPr")[0];
+          const lvl = pPr ? parseInt(getAttr(pPr, "lvl") || "0", 10) : 0;
+          const hasBuChar = pPr ? getTags(pPr, "buChar").length : 0;
+          const hasBuAutoNum = pPr ? getTags(pPr, "buAutoNum").length : 0;
 
-          if (lvl > 0 || hasBuChar > 0 || hasBuAutoNum > 0 || paraText.startsWith("•") || paraText.startsWith("-")) {
+          if (
+            lvl > 0 ||
+            hasBuChar > 0 ||
+            hasBuAutoNum > 0 ||
+            paraText.startsWith("•") ||
+            paraText.startsWith("-")
+          ) {
             const cleanBullet = paraText.replace(/^[•\-\*\s]+/, "").trim();
             if (cleanBullet) bulletPoints.push(cleanBullet);
           } else {
@@ -169,20 +294,21 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
       }
     }
 
-    // Also extract text from tables (<a:tbl>)
-    const tables = slideDoc.getElementsByTagName("a:tbl");
+    // Also extract text from tables (<a:tbl> or <tbl>)
+    const tables = getTags(slideDoc, "tbl");
     for (let tb = 0; tb < tables.length; tb++) {
-      const rows = tables[tb].getElementsByTagName("a:tr");
+      const rows = getTags(tables[tb], "tr");
       for (let r = 0; r < rows.length; r++) {
-        const cells = rows[r].getElementsByTagName("a:tc");
+        const cells = getTags(rows[r], "tc");
         const cellTexts: string[] = [];
         for (let c = 0; c < cells.length; c++) {
-          const tRuns = cells[c].getElementsByTagName("a:t");
+          const tRuns = getTags(cells[c], "t");
           let cellText = "";
           for (let tr = 0; tr < tRuns.length; tr++) {
             cellText += tRuns[tr].textContent || "";
           }
-          if (cellText.trim()) cellTexts.push(cellText.trim());
+          const cleanedCell = sanitizeText(cellText);
+          if (cleanedCell) cellTexts.push(cleanedCell);
         }
         if (cellTexts.length > 0) {
           bodyParagraphs.push(cellTexts.join("  |  "));
@@ -190,32 +316,54 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
       }
     }
 
-    // Extract embedded slide images
+    // Fallback for text in grouped/SmartArt nodes when no <sp> text was found
+    if (!slideTitle && subtitles.length === 0 && bulletPoints.length === 0 && bodyParagraphs.length === 0) {
+      const fallbackParagraphs = getTags(slideDoc, "p");
+      for (let pIdx = 0; pIdx < fallbackParagraphs.length; pIdx++) {
+        const runs = getTags(fallbackParagraphs[pIdx], "t");
+        let text = "";
+        for (let r = 0; r < runs.length; r++) {
+          text += runs[r].textContent || "";
+        }
+        text = sanitizeText(text);
+        if (text) bodyParagraphs.push(text);
+      }
+    }
+
+    // Extract embedded slide images (validated by binary magic bytes)
     const images: PresentationSlide["images"] = [];
-    const pics = slideDoc.getElementsByTagName("p:pic");
+    const pics = getTags(slideDoc, "pic");
     for (let picIdx = 0; picIdx < pics.length; picIdx++) {
       const pic = pics[picIdx];
-      const blip = pic.getElementsByTagName("a:blip")[0];
+      const blip = getTags(pic, "blip")[0];
       if (!blip) continue;
-      const embedId = blip.getAttribute("r:embed") || blip.getAttribute("embed") || "";
+      const embedId = getAttr(blip, "embed");
       const mediaPath = imageTargetMap[embedId];
       if (!mediaPath) continue;
 
-      const mediaFile = zip.file(mediaPath);
+      const mediaFile =
+        zip.file(mediaPath) ||
+        zip.file(mediaPath.replace(/^\/+/, ""));
       if (!mediaFile) continue;
 
       try {
-        const ext = mediaPath.split(".").pop()?.toLowerCase() || "png";
-        const mimeType = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : "image/png";
         const uint8 = await mediaFile.async("uint8array");
+        const detected = detectRasterImage(uint8);
+        if (!detected) {
+          // Skip non-raster formats (EMF/WMF/SVG/TIFF) that crash jsPDF or corrupt DOCX
+          continue;
+        }
         const base64 = await mediaFile.async("base64");
-        const dataUrl = `data:${mimeType};base64,${base64}`;
+        const dataUrl = `data:${detected.mimeType};base64,${base64}`;
+        const ext = mediaPath.split(".").pop()?.toLowerCase() || "png";
 
         images.push({
           name: mediaPath.split("/").pop() || `image-${picIdx + 1}.${ext}`,
           dataUrl,
-          mimeType,
+          mimeType: detected.mimeType,
           uint8Array: uint8,
+          pdfFormat: detected.pdfFormat,
+          docxType: detected.docxType,
         });
       } catch (imgErr) {
         console.warn(`Could not load media ${mediaPath}:`, imgErr);
@@ -229,10 +377,10 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
       try {
         const noteXml = await noteFile.async("text");
         const noteDoc = domParser.parseFromString(noteXml, "text/xml");
-        const noteTexts = noteDoc.getElementsByTagName("a:t");
+        const noteTexts = getTags(noteDoc, "t");
         const noteArr: string[] = [];
         for (let nt = 0; nt < noteTexts.length; nt++) {
-          const t = (noteTexts[nt].textContent || "").trim();
+          const t = sanitizeText(noteTexts[nt].textContent || "");
           if (t && !noteArr.includes(t)) noteArr.push(t);
         }
         notes = noteArr.join(" ");
@@ -243,8 +391,8 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
 
     // Default title fallback if none found
     if (!slideTitle) {
-      slideTitle = bodyParagraphs.length > 0 ? bodyParagraphs[0].slice(0, 40) : `Slide ${slideNumber}`;
-      if (bodyParagraphs.length > 0 && slideTitle === bodyParagraphs[0].slice(0, 40)) {
+      slideTitle = bodyParagraphs.length > 0 ? bodyParagraphs[0].slice(0, 60) : `Slide ${slideNumber}`;
+      if (bodyParagraphs.length > 0 && slideTitle === bodyParagraphs[0].slice(0, 60)) {
         bodyParagraphs.shift();
       }
     }
@@ -276,49 +424,100 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. Legacy PPT (Binary) Parsing
+// 2. Legacy PPT (Binary OLE2 PowerPoint) Parsing
 // ─────────────────────────────────────────────────────────────────────────────
+
+function isLikelyReadableText(str: string): boolean {
+  if (!str || str.length < 2) return false;
+  let printable = 0;
+  let alphaNum = 0;
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    if (code >= 32 && code <= 126) {
+      printable++;
+      if (
+        (code >= 48 && code <= 57) ||
+        (code >= 65 && code <= 90) ||
+        (code >= 97 && code <= 122)
+      ) {
+        alphaNum++;
+      }
+    } else if (code >= 160 && code <= 0x2fff) {
+      printable++;
+      alphaNum++;
+    }
+  }
+  return printable / str.length >= 0.85 && alphaNum >= 2;
+}
+
+function extractPptBinaryTextAtoms(bytes: Uint8Array): string[] {
+  const results: string[] = [];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const limit = bytes.length - 8;
+
+  for (let offset = 0; offset <= limit; offset++) {
+    const verInst = view.getUint16(offset, true);
+    const recVer = verInst & 0x000f;
+    if (recVer !== 0) continue;
+
+    const recType = view.getUint16(offset + 2, true);
+    if (recType !== 0x0fa0 && recType !== 0x0fa8) continue;
+
+    const recLen = view.getUint32(offset + 4, true);
+    if (recLen === 0 || recLen > 200_000 || offset + 8 + recLen > bytes.length) {
+      continue;
+    }
+
+    if (recType === 0x0fa0) {
+      // TextCharsAtom: UTF-16LE
+      if (recLen % 2 !== 0) continue;
+      let text = "";
+      for (let i = 0; i < recLen; i += 2) {
+        const code = view.getUint16(offset + 8 + i, true);
+        if (code === 0x000d || code === 0x000a || code === 0x000b) {
+          text += "\n";
+        } else if (code >= 32 && code !== 0xffff && code !== 0xfffe) {
+          text += String.fromCharCode(code);
+        }
+      }
+      const lines = text
+        .split("\n")
+        .map((l) => sanitizeText(l))
+        .filter((l) => isLikelyReadableText(l));
+      if (lines.length > 0) {
+        results.push(...lines);
+        offset += 8 + recLen - 1;
+      }
+    } else if (recType === 0x0fa8) {
+      // TextBytesAtom: Latin-1 / Windows-1252
+      let text = "";
+      for (let i = 0; i < recLen; i++) {
+        const code = bytes[offset + 8 + i];
+        if (code === 0x0d || code === 0x0a || code === 0x0b) {
+          text += "\n";
+        } else if (code >= 32 && code <= 126) {
+          text += String.fromCharCode(code);
+        } else if (code >= 160) {
+          text += String.fromCharCode(code);
+        }
+      }
+      const lines = text
+        .split("\n")
+        .map((l) => sanitizeText(l))
+        .filter((l) => isLikelyReadableText(l));
+      if (lines.length > 0) {
+        results.push(...lines);
+        offset += 8 + recLen - 1;
+      }
+    }
+  }
+
+  return results;
+}
 
 export async function parseLegacyPpt(file: File): Promise<ParsedPresentation> {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
-
-  const extractedStrings: string[] = [];
-
-  // UTF-16LE extraction
-  let utf16Buf: number[] = [];
-  for (let i = 0; i < bytes.length - 1; i += 2) {
-    const b1 = bytes[i];
-    const b2 = bytes[i + 1];
-    if (b2 === 0 && b1 >= 32 && b1 <= 126) {
-      utf16Buf.push(b1);
-    } else {
-      if (utf16Buf.length >= 3) {
-        extractedStrings.push(String.fromCharCode(...utf16Buf));
-      }
-      utf16Buf = [];
-    }
-  }
-  if (utf16Buf.length >= 3) {
-    extractedStrings.push(String.fromCharCode(...utf16Buf));
-  }
-
-  // ASCII extraction
-  let asciiBuf: number[] = [];
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
-    if (b >= 32 && b <= 126) {
-      asciiBuf.push(b);
-    } else {
-      if (asciiBuf.length >= 4) {
-        extractedStrings.push(String.fromCharCode(...asciiBuf));
-      }
-      asciiBuf = [];
-    }
-  }
-  if (asciiBuf.length >= 4) {
-    extractedStrings.push(String.fromCharCode(...asciiBuf));
-  }
 
   const ignoredWords = new Set([
     "PowerPoint Document",
@@ -331,14 +530,47 @@ export async function parseLegacyPpt(file: File): Promise<ParsedPresentation> {
     "Microsoft PowerPoint",
     "DocumentSummaryInformation",
     "SummaryInformation",
+    "Root Entry",
+    "Pictures",
     "Title",
     "Default Design",
+    "Click to edit Master title style",
+    "Click to edit Master text styles",
   ]);
+
+  // 1. Primary: parse authentic PowerPoint TextCharsAtom (0x0FA0) and TextBytesAtom (0x0FA8) records
+  const extractedStrings = extractPptBinaryTextAtoms(bytes);
+
+  // 2. Fallback: only if zero binary text atoms were found, scan strict UTF-16LE runs
+  if (extractedStrings.length === 0) {
+    let utf16Buf: number[] = [];
+    for (let i = 0; i < bytes.length - 1; i += 2) {
+      const b1 = bytes[i];
+      const b2 = bytes[i + 1];
+      if (b2 === 0 && b1 >= 32 && b1 <= 126) {
+        utf16Buf.push(b1);
+      } else {
+        if (utf16Buf.length >= 4) {
+          extractedStrings.push(String.fromCharCode(...utf16Buf));
+        }
+        utf16Buf = [];
+      }
+    }
+    if (utf16Buf.length >= 4) {
+      extractedStrings.push(String.fromCharCode(...utf16Buf));
+    }
+  }
 
   const validLines: string[] = [];
   for (const str of extractedStrings) {
-    const trimmed = str.trim();
-    if (trimmed.length > 2 && !ignoredWords.has(trimmed) && !trimmed.startsWith("<?xml") && !trimmed.startsWith("<")) {
+    const trimmed = sanitizeText(str);
+    if (
+      trimmed.length > 2 &&
+      !ignoredWords.has(trimmed) &&
+      !trimmed.startsWith("<?xml") &&
+      !trimmed.startsWith("<") &&
+      isLikelyReadableText(trimmed)
+    ) {
       if (!validLines.includes(trimmed)) {
         validLines.push(trimmed);
       }
@@ -397,8 +629,12 @@ export async function parseLegacyPpt(file: File): Promise<ParsedPresentation> {
 }
 
 export async function parsePresentation(file: File): Promise<ParsedPresentation> {
-  const ext = file.name.split(".").pop()?.toLowerCase();
-  if (ext === "pptx") {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  const buffer = await file.arrayBuffer();
+  const header = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+  const isZipArchive = header.length >= 2 && header[0] === 0x50 && header[1] === 0x4b;
+
+  if (isZipArchive || ext === "pptx" || ext === "ppsx" || ext === "potx") {
     try {
       return await parsePptx(file);
     } catch (err) {
@@ -428,11 +664,28 @@ export async function presentationToPdf(
   const presentation = await parsePresentation(file);
   if (onProgress) onProgress(0.35);
 
-  const { slides, widthMm = 297, heightMm = 167 } = presentation;
+  const rawWidth = presentation.widthMm || 297;
+  const rawHeight = presentation.heightMm || 167;
+  const widthMm = Math.max(100, Math.min(600, rawWidth));
+  const heightMm = Math.max(100, Math.min(600, rawHeight));
+  const orientation = presentation.orientation || (widthMm >= heightMm ? "landscape" : "portrait");
+  const slides =
+    presentation.slides.length > 0
+      ? presentation.slides
+      : [
+          {
+            slideNumber: 1,
+            title: presentation.title || file.name.replace(/\.[^/.]+$/, ""),
+            subtitles: [],
+            bulletPoints: [],
+            bodyParagraphs: ["Empty presentation slide"],
+            images: [],
+          },
+        ];
   const isDark = options.theme === "modern-dark";
 
   const pdf = new jsPDF({
-    orientation: "landscape",
+    orientation,
     unit: "mm",
     format: [widthMm, heightMm],
   });
@@ -442,7 +695,7 @@ export async function presentationToPdf(
   for (let s = 0; s < slides.length; s++) {
     const slide = slides[s];
     if (s > 0) {
-      pdf.addPage([widthMm, heightMm], "landscape");
+      pdf.addPage([widthMm, heightMm], orientation);
     }
 
     // ── 1. Background Styling ──
@@ -509,9 +762,13 @@ export async function presentationToPdf(
     currentY += 8;
 
     // ── 3. Content Layout ──
-    const hasImages = slide.images && slide.images.length > 0;
+    const pdfImages = (slide.images || []).filter((img) => img.pdfFormat);
+    const hasImages = pdfImages.length > 0;
+    const hasBodyText =
+      (slide.bulletPoints && slide.bulletPoints.length > 0) ||
+      (slide.bodyParagraphs && slide.bodyParagraphs.length > 0);
     const contentWidth = hasImages ? (widthMm - 40) * 0.62 : widthMm - 40;
-    const imageStartX = widthMm - 16 - ((widthMm - 40) * 0.35);
+    const imageStartX = widthMm - 16 - (widthMm - 40) * 0.35;
 
     // Bullet Points
     if (slide.bulletPoints && slide.bulletPoints.length > 0) {
@@ -521,7 +778,8 @@ export async function presentationToPdf(
       for (let b = 0; b < slide.bulletPoints.length; b++) {
         if (currentY > heightMm - 24) break;
 
-        const bullet = slide.bulletPoints[b];
+        const bullet = sanitizeText(slide.bulletPoints[b]);
+        if (!bullet) continue;
         pdf.setFillColor(99, 102, 241);
         pdf.circle(20, currentY - 1.2, 1.3, "F");
 
@@ -541,20 +799,28 @@ export async function presentationToPdf(
       for (let p = 0; p < slide.bodyParagraphs.length; p++) {
         if (currentY > heightMm - 20) break;
 
-        const para = slide.bodyParagraphs[p];
+        const para = sanitizeText(slide.bodyParagraphs[p]);
+        if (!para) continue;
         const splitPara = pdf.splitTextToSize(para, contentWidth);
         pdf.text(splitPara, 20, currentY);
         currentY += splitPara.length * 5.2 + 4;
       }
     }
 
-    // Render Embedded Image on right side
-    if (hasImages && slide.images[0]) {
+    // Render Embedded Image (centered full-width for image-only slides, right column otherwise)
+    if (hasImages && pdfImages[0]) {
       try {
-        const img = slide.images[0];
-        const maxImgWidth = (widthMm - 40) * 0.35;
-        const maxImgHeight = heightMm - 60;
-        pdf.addImage(img.dataUrl, img.mimeType === "image/png" ? "PNG" : "JPEG", imageStartX, 42, maxImgWidth, maxImgHeight, undefined, "FAST");
+        const img = pdfImages[0];
+        const imgFormat = img.pdfFormat || "PNG";
+        if (!hasBodyText) {
+          const maxW = widthMm - 48;
+          const maxH = heightMm - currentY - 20;
+          pdf.addImage(img.dataUrl, imgFormat, 24, currentY, maxW, Math.max(40, maxH), undefined, "FAST");
+        } else {
+          const maxImgWidth = (widthMm - 40) * 0.35;
+          const maxImgHeight = heightMm - 60;
+          pdf.addImage(img.dataUrl, imgFormat, imageStartX, 42, maxImgWidth, maxImgHeight, undefined, "FAST");
+        }
       } catch (imgErr) {
         console.warn(`Failed to render slide image for slide ${slide.slideNumber}:`, imgErr);
       }
@@ -694,10 +960,10 @@ export async function presentationToDocx(
       }
     }
 
-    // Embed slide image if present
+    // Embed slide image if present (only DOCX-compatible raster types: png/jpg/gif)
     if (slide.images && slide.images.length > 0) {
       for (const img of slide.images) {
-        if (img.uint8Array) {
+        if (img.uint8Array && img.docxType) {
           try {
             docChildren.push(
               new Paragraph({
@@ -708,7 +974,7 @@ export async function presentationToDocx(
                       width: 480,
                       height: 270,
                     },
-                    type: (img.mimeType === "image/jpeg" ? "jpg" : "png") as "jpg" | "png",
+                    type: img.docxType,
                   }),
                 ],
                 alignment: AlignmentType.CENTER,
@@ -774,7 +1040,7 @@ export async function docxToPdf(
 ): Promise<Blob> {
   if (onProgress) onProgress(0.15);
 
-  const zip = await JSZip.loadAsync(file);
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
   if (!docXmlFile) {
     throw new Error("Invalid DOCX file: word/document.xml not found");
@@ -820,21 +1086,22 @@ export async function docxToPdf(
   pdf.line(margin, currentY, pageWidth - margin, currentY);
   currentY += 8;
 
-  const paragraphs = docDoc.getElementsByTagName("w:p");
+  const paragraphs = getTags(docDoc, "p");
   const totalParas = paragraphs.length;
 
   for (let i = 0; i < totalParas; i++) {
     const p = paragraphs[i];
 
-    const pStyle = p.getElementsByTagName("w:pStyle")[0]?.getAttribute("w:val") || "";
+    const pStyleEl = getTags(p, "pStyle")[0];
+    const pStyle = pStyleEl ? getAttr(pStyleEl, "val") : "";
     const isHeading1 = pStyle.toLowerCase().includes("heading1") || pStyle.toLowerCase().includes("title");
     const isHeading2 = pStyle.toLowerCase().includes("heading2");
     const isHeading3 = pStyle.toLowerCase().includes("heading3");
 
-    const numPr = p.getElementsByTagName("w:numPr")[0];
+    const numPr = getTags(p, "numPr")[0];
     const isBullet = !!numPr;
 
-    const tRuns = p.getElementsByTagName("w:t");
+    const tRuns = getTags(p, "t");
     let fullParaText = "";
     for (let t = 0; t < tRuns.length; t++) {
       fullParaText += tRuns[t].textContent || "";
@@ -947,7 +1214,7 @@ export async function presentationToHtml(file: File): Promise<string> {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${pres.title}</title>
+  <title>${escapeHtml(pres.title)}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 40px 20px; }
     .container { max-width: 900px; margin: 0 auto; }
@@ -964,32 +1231,32 @@ export async function presentationToHtml(file: File): Promise<string> {
 </head>
 <body>
   <div class="container">
-    <h1>${pres.title}</h1>
+    <h1>${escapeHtml(pres.title)}</h1>
 `;
 
   for (const slide of pres.slides) {
     html += `    <div class="slide-card">
       <div class="slide-header">
-        <h2 class="slide-title">Slide ${slide.slideNumber}: ${slide.title}</h2>
+        <h2 class="slide-title">Slide ${slide.slideNumber}: ${escapeHtml(slide.title)}</h2>
         <span class="slide-badge">Slide ${slide.slideNumber} of ${pres.slideCount}</span>
       </div>\n`;
 
     if (slide.bulletPoints.length > 0) {
       html += `      <ul class="bullet-list">\n`;
       for (const b of slide.bulletPoints) {
-        html += `        <li>${b}</li>\n`;
+        html += `        <li>${escapeHtml(b)}</li>\n`;
       }
       html += `      </ul>\n`;
     }
 
     if (slide.bodyParagraphs.length > 0) {
       for (const p of slide.bodyParagraphs) {
-        html += `      <p class="para">${p}</p>\n`;
+        html += `      <p class="para">${escapeHtml(p)}</p>\n`;
       }
     }
 
     if (slide.notes) {
-      html += `      <div class="notes"><strong>Speaker Notes:</strong> ${slide.notes}</div>\n`;
+      html += `      <div class="notes"><strong>Speaker Notes:</strong> ${escapeHtml(slide.notes)}</div>\n`;
     }
 
     html += `    </div>\n`;
@@ -1007,7 +1274,7 @@ export async function presentationToHtml(file: File): Promise<string> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function docxToText(file: File): Promise<string> {
-  const zip = await JSZip.loadAsync(file);
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
   if (!docXmlFile) {
     throw new Error("Invalid DOCX file: word/document.xml not found");
@@ -1016,13 +1283,13 @@ export async function docxToText(file: File): Promise<string> {
   const domParser = new DOMParser();
   const docDoc = domParser.parseFromString(docXmlText, "text/xml");
 
-  const paragraphs = docDoc.getElementsByTagName("w:p");
+  const paragraphs = getTags(docDoc, "p");
   const lines: string[] = [];
 
   for (let i = 0; i < paragraphs.length; i++) {
     const p = paragraphs[i];
-    const isBullet = !!p.getElementsByTagName("w:numPr")[0];
-    const tRuns = p.getElementsByTagName("w:t");
+    const isBullet = !!getTags(p, "numPr")[0];
+    const tRuns = getTags(p, "t");
     let fullParaText = "";
     for (let t = 0; t < tRuns.length; t++) {
       fullParaText += tRuns[t].textContent || "";
@@ -1036,7 +1303,7 @@ export async function docxToText(file: File): Promise<string> {
 }
 
 export async function docxToHtml(file: File): Promise<string> {
-  const zip = await JSZip.loadAsync(file);
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
   if (!docXmlFile) {
     throw new Error("Invalid DOCX file: word/document.xml not found");
@@ -1045,19 +1312,16 @@ export async function docxToHtml(file: File): Promise<string> {
   const domParser = new DOMParser();
   const docDoc = domParser.parseFromString(docXmlText, "text/xml");
 
-  const esc = (s: string) =>
-    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-  const cleanTitle = esc(file.name.replace(/\.[^/.]+$/, ""));
+  const cleanTitle = escapeHtml(file.name.replace(/\.[^/.]+$/, ""));
   const bodyBlocks: string[] = [];
-  const paragraphs = docDoc.getElementsByTagName("w:p");
+  const paragraphs = getTags(docDoc, "p");
 
   for (let i = 0; i < paragraphs.length; i++) {
     const p = paragraphs[i];
-    const pStyle =
-      p.getElementsByTagName("w:pStyle")[0]?.getAttribute("w:val")?.toLowerCase() || "";
-    const isBullet = !!p.getElementsByTagName("w:numPr")[0];
-    const tRuns = p.getElementsByTagName("w:t");
+    const pStyleEl = getTags(p, "pStyle")[0];
+    const pStyle = (pStyleEl ? getAttr(pStyleEl, "val") : "").toLowerCase();
+    const isBullet = !!getTags(p, "numPr")[0];
+    const tRuns = getTags(p, "t");
     let text = "";
     for (let t = 0; t < tRuns.length; t++) {
       text += tRuns[t].textContent || "";
@@ -1066,13 +1330,13 @@ export async function docxToHtml(file: File): Promise<string> {
     if (!text) continue;
 
     if (pStyle.includes("heading1") || pStyle.includes("title")) {
-      bodyBlocks.push(`<h2>${esc(text)}</h2>`);
+      bodyBlocks.push(`<h2>${escapeHtml(text)}</h2>`);
     } else if (pStyle.includes("heading2")) {
-      bodyBlocks.push(`<h3>${esc(text)}</h3>`);
+      bodyBlocks.push(`<h3>${escapeHtml(text)}</h3>`);
     } else if (isBullet) {
-      bodyBlocks.push(`<li>${esc(text)}</li>`);
+      bodyBlocks.push(`<li>${escapeHtml(text)}</li>`);
     } else {
-      bodyBlocks.push(`<p>${esc(text)}</p>`);
+      bodyBlocks.push(`<p>${escapeHtml(text)}</p>`);
     }
   }
 
