@@ -15,6 +15,19 @@ import {
   renderVisualSlideToCanvasDataUrl,
   renderVisualSlideToJsPdf,
 } from "./pptx-visual-renderer";
+import {
+  mapLegacySymbolCode,
+  normalizeForJsPdfWinAnsi,
+  readImageDimensions,
+  replacePuaSymbols,
+} from "./unicode-symbols";
+import {
+  renderStyledDocumentToPdf,
+  type StyledDocBlock,
+  type StyledDocumentSpec,
+  type StyledRun,
+  type StyledTableCell,
+} from "./unicode-pdf-renderer";
 
 export interface PresentationSlide {
   slideNumber: number;
@@ -140,10 +153,45 @@ function detectRasterImage(bytes: Uint8Array): {
 }
 
 function sanitizeText(text: string): string {
-  return text
+  return replacePuaSymbols(text)
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function extractInlineOoxmlText(container: Element): string {
+  let out = "";
+  const walk = (node: Node) => {
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    const ln = el.localName || (el.tagName.includes(":") ? el.tagName.split(":")[1] : el.tagName);
+    if (ln === "t" || ln === "delText") {
+      out += replacePuaSymbols(el.textContent || "");
+      return;
+    }
+    if (ln === "sym") {
+      const font = getAttr(el, "typeface") || getAttr(el, "font");
+      const ch = getAttr(el, "char");
+      out += mapLegacySymbolCode(ch, font);
+      return;
+    }
+    if (ln === "tab") {
+      out += "\t";
+      return;
+    }
+    if (ln === "br" || ln === "cr") {
+      out += "\n";
+      return;
+    }
+    const children = el.childNodes;
+    if (children) {
+      for (let i = 0; i < children.length; i++) {
+        walk(children[i]);
+      }
+    }
+  };
+  walk(container);
+  return out;
 }
 
 function escapeHtml(str: string): string {
@@ -265,12 +313,7 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
       for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
         const p = paragraphs[pIdx];
 
-        const textRuns = getTags(p, "t");
-        let paraText = "";
-        for (let t = 0; t < textRuns.length; t++) {
-          paraText += textRuns[t].textContent || "";
-        }
-        paraText = sanitizeText(paraText);
+        const paraText = sanitizeText(extractInlineOoxmlText(p));
         if (!paraText) continue;
 
         if (isTitleShape && !slideTitle) {
@@ -307,12 +350,7 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
         const cells = getTags(rows[r], "tc");
         const cellTexts: string[] = [];
         for (let c = 0; c < cells.length; c++) {
-          const tRuns = getTags(cells[c], "t");
-          let cellText = "";
-          for (let tr = 0; tr < tRuns.length; tr++) {
-            cellText += tRuns[tr].textContent || "";
-          }
-          const cleanedCell = sanitizeText(cellText);
+          const cleanedCell = sanitizeText(extractInlineOoxmlText(cells[c]));
           if (cleanedCell) cellTexts.push(cleanedCell);
         }
         if (cellTexts.length > 0) {
@@ -325,17 +363,12 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
     if (!slideTitle && subtitles.length === 0 && bulletPoints.length === 0 && bodyParagraphs.length === 0) {
       const fallbackParagraphs = getTags(slideDoc, "p");
       for (let pIdx = 0; pIdx < fallbackParagraphs.length; pIdx++) {
-        const runs = getTags(fallbackParagraphs[pIdx], "t");
-        let text = "";
-        for (let r = 0; r < runs.length; r++) {
-          text += runs[r].textContent || "";
-        }
-        text = sanitizeText(text);
+        const text = sanitizeText(extractInlineOoxmlText(fallbackParagraphs[pIdx]));
         if (text) bodyParagraphs.push(text);
       }
     }
 
-    // Extract embedded slide images (validated by binary magic bytes)
+    // Extract embedded slide images (validated by binary magic bytes + exact dimensions)
     const images: PresentationSlide["images"] = [];
     const pics = getTags(slideDoc, "pic");
     for (let picIdx = 0; picIdx < pics.length; picIdx++) {
@@ -362,6 +395,27 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
         const dataUrl = `data:${detected.mimeType};base64,${base64}`;
         const ext = mediaPath.split(".").pop()?.toLowerCase() || "png";
 
+        // Determine aspect-true dimensions from slide <a:ext> first, then binary header
+        let imgW: number | undefined;
+        let imgH: number | undefined;
+        const extEl = getTags(pic, "ext")[0];
+        if (extEl) {
+          const cx = parseInt(getAttr(extEl, "cx") || "0", 10);
+          const cy = parseInt(getAttr(extEl, "cy") || "0", 10);
+          if (cx > 0 && cy > 0) {
+            // 1 inch = 914400 EMU = 96 CSS px => 1 px = 9525 EMU
+            imgW = Math.max(16, Math.round(cx / 9525));
+            imgH = Math.max(16, Math.round(cy / 9525));
+          }
+        }
+        if (!imgW || !imgH) {
+          const binDims = readImageDimensions(uint8);
+          if (binDims) {
+            imgW = binDims.width;
+            imgH = binDims.height;
+          }
+        }
+
         images.push({
           name: mediaPath.split("/").pop() || `image-${picIdx + 1}.${ext}`,
           dataUrl,
@@ -369,6 +423,8 @@ export async function parsePptx(file: File): Promise<ParsedPresentation> {
           uint8Array: uint8,
           pdfFormat: detected.pdfFormat,
           docxType: detected.docxType,
+          width: imgW,
+          height: imgH,
         });
       } catch (imgErr) {
         console.warn(`Could not load media ${mediaPath}:`, imgErr);
@@ -679,14 +735,14 @@ export async function presentationToPdf(
         if (onProgress) onProgress(0.3);
         const pdf = new jsPDF({
           orientation: visual.orientation,
-          unit: "mm",
-          format: [visual.widthMm, visual.heightMm],
+          unit: "pt",
+          format: [visual.widthPt, visual.heightPt],
         });
 
         for (let s = 0; s < visual.slides.length; s++) {
           const slide = visual.slides[s];
           if (s > 0) {
-            pdf.addPage([visual.widthMm, visual.heightMm], visual.orientation);
+            pdf.addPage([visual.widthPt, visual.heightPt], visual.orientation);
           }
 
           const renderedDataUrl = await renderVisualSlideToCanvasDataUrl(slide);
@@ -696,8 +752,8 @@ export async function presentationToPdf(
               "JPEG",
               0,
               0,
-              visual.widthMm,
-              visual.heightMm,
+              visual.widthPt,
+              visual.heightPt,
               undefined,
               "FAST"
             );
@@ -788,7 +844,10 @@ export async function presentationToPdf(
     pdf.setTextColor(isDark ? 248 : 15, isDark ? 250 : 23, isDark ? 252 : 42);
 
     const titleMaxWidth = widthMm - 75;
-    const splitTitle = pdf.splitTextToSize(slide.title || `Slide ${slide.slideNumber}`, titleMaxWidth);
+    const splitTitle = pdf.splitTextToSize(
+      normalizeForJsPdfWinAnsi(slide.title || `Slide ${slide.slideNumber}`),
+      titleMaxWidth
+    );
     pdf.text(splitTitle, 24, 23);
 
     let currentY = 25 + splitTitle.length * 6;
@@ -797,7 +856,7 @@ export async function presentationToPdf(
       pdf.setFontSize(11);
       pdf.setTextColor(isDark ? 148 : 100, isDark ? 163 : 116, isDark ? 184 : 139);
       for (const sub of slide.subtitles) {
-        pdf.text(sub, 24, currentY);
+        pdf.text(normalizeForJsPdfWinAnsi(sub), 24, currentY);
         currentY += 5.5;
       }
     }
@@ -836,7 +895,7 @@ export async function presentationToPdf(
       for (let b = 0; b < slide.bulletPoints.length; b++) {
         if (currentY > heightMm - 24) break;
 
-        const bullet = sanitizeText(slide.bulletPoints[b]);
+        const bullet = normalizeForJsPdfWinAnsi(sanitizeText(slide.bulletPoints[b]));
         if (!bullet) continue;
         pdf.setFillColor(99, 102, 241);
         pdf.circle(20, currentY - 1.2, 1.3, "F");
@@ -857,7 +916,7 @@ export async function presentationToPdf(
       for (let p = 0; p < slide.bodyParagraphs.length; p++) {
         if (currentY > heightMm - 20) break;
 
-        const para = sanitizeText(slide.bodyParagraphs[p]);
+        const para = normalizeForJsPdfWinAnsi(sanitizeText(slide.bodyParagraphs[p]));
         if (!para) continue;
         const splitPara = pdf.splitTextToSize(para, contentWidth);
         pdf.text(splitPara, 20, currentY);
@@ -889,10 +948,10 @@ export async function presentationToPdf(
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8);
     pdf.setTextColor(isDark ? 100 : 148, isDark ? 116 : 163, isDark ? 139 : 184);
-    pdf.text(presentation.title, 20, footerY);
+    pdf.text(normalizeForJsPdfWinAnsi(presentation.title), 20, footerY);
 
     if (slide.notes) {
-      pdf.text(`Notes: ${slide.notes.slice(0, 60)}...`, widthMm / 2, footerY, { align: "center" });
+      pdf.text(`Notes: ${normalizeForJsPdfWinAnsi(slide.notes.slice(0, 60))}...`, widthMm / 2, footerY, { align: "center" });
     }
 
     pdf.text("Converted with Switchr", widthMm - 20, footerY, { align: "right" });
@@ -1018,19 +1077,40 @@ export async function presentationToDocx(
       }
     }
 
-    // Embed slide image if present (only DOCX-compatible raster types: png/jpg/gif)
+    // Embed slide image if present (preserving exact original aspect ratio!)
     if (slide.images && slide.images.length > 0) {
       for (const img of slide.images) {
         if (img.uint8Array && img.docxType) {
           try {
+            const dims =
+              img.width && img.height
+                ? { width: img.width, height: img.height }
+                : readImageDimensions(img.uint8Array) || { width: 480, height: 270 };
+            const maxW = 480;
+            const maxH = 340;
+            let targetW = dims.width;
+            let targetH = dims.height;
+            if (targetW > maxW) {
+              const r = maxW / targetW;
+              targetW = maxW;
+              targetH = targetH * r;
+            }
+            if (targetH > maxH) {
+              const r = maxH / targetH;
+              targetH = maxH;
+              targetW = targetW * r;
+            }
+            targetW = Math.max(24, Math.round(targetW));
+            targetH = Math.max(24, Math.round(targetH));
+
             docChildren.push(
               new Paragraph({
                 children: [
                   new ImageRun({
                     data: img.uint8Array,
                     transformation: {
-                      width: 480,
-                      height: 270,
+                      width: targetW,
+                      height: targetH,
                     },
                     type: img.docxType,
                   }),
@@ -1089,139 +1169,539 @@ export async function presentationToDocx(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. DOCX to PDF Conversion
+// 5. Rich OpenXML Word (DOCX) Parser -> PDF, HTML & Text
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function docxToPdf(
-  file: File,
-  onProgress?: (progress: number) => void
-): Promise<Blob> {
-  if (onProgress) onProgress(0.15);
+interface DocxStyleDef {
+  basedOn?: string;
+  fontFamily?: string;
+  fontSizePt?: number;
+  bold?: boolean;
+  italic?: boolean;
+  colorHex?: string;
+  align?: "left" | "center" | "right" | "justify";
+  spaceBeforePt?: number;
+  spaceAfterPt?: number;
+  isHeadingLevel?: number;
+}
 
+function getDirectElements(parent: Element, localName?: string): Element[] {
+  const out: Element[] = [];
+  const nodes = parent.childNodes;
+  if (!nodes) return out;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.nodeType === 1) {
+      const el = n as Element;
+      const ln = el.localName || (el.tagName.includes(":") ? el.tagName.split(":")[1] : el.tagName);
+      if (!localName || ln === localName) out.push(el);
+    }
+  }
+  return out;
+}
+
+function getFirstDirect(parent: Element | undefined, localName: string): Element | undefined {
+  return parent ? getDirectElements(parent, localName)[0] : undefined;
+}
+
+function parseBoolTag(parent: Element | undefined, localName: string): boolean | undefined {
+  const el = getFirstDirect(parent, localName);
+  if (!el) return undefined;
+  const val = getAttr(el, "val").toLowerCase();
+  if (val === "0" || val === "false" || val === "none" || val === "off") return false;
+  return true;
+}
+
+async function parseDocxRich(file: File): Promise<StyledDocumentSpec> {
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const docXmlFile = zip.file("word/document.xml");
   if (!docXmlFile) {
     throw new Error("Invalid DOCX file: word/document.xml not found");
   }
 
-  const docXmlText = await docXmlFile.async("text");
   const domParser = new DOMParser();
-  const docDoc = domParser.parseFromString(docXmlText, "text/xml");
+  const docDoc = domParser.parseFromString(await docXmlFile.async("text"), "text/xml");
 
-  if (onProgress) onProgress(0.4);
+  // 1. Parse word/styles.xml (docDefaults + style inheritance)
+  let defaultFontFamily = "Calibri";
+  let defaultFontSizePt = 11;
+  const stylesMap: Record<string, DocxStyleDef> = {};
 
-  const pdf = new jsPDF({
-    unit: "mm",
-    format: "a4",
-    orientation: "portrait",
-  });
+  const stylesFile = zip.file("word/styles.xml");
+  if (stylesFile) {
+    try {
+      const sDoc = domParser.parseFromString(await stylesFile.async("text"), "text/xml");
+      const docDefaults = getTags(sDoc, "docDefaults")[0];
+      if (docDefaults) {
+        const rPrDef = getTags(docDefaults, "rPr")[0];
+        const szEl = getFirstDirect(rPrDef, "sz");
+        const szHalf = szEl ? parseInt(getAttr(szEl, "val"), 10) : NaN;
+        if (!Number.isNaN(szHalf) && szHalf > 0) defaultFontSizePt = szHalf / 2;
+        const rFonts = getFirstDirect(rPrDef, "rFonts");
+        const asciiFont = rFonts ? getAttr(rFonts, "ascii") || getAttr(rFonts, "hAnsi") : "";
+        if (asciiFont && !asciiFont.startsWith("+")) defaultFontFamily = asciiFont;
+      }
 
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 20;
-  const contentWidth = pageWidth - margin * 2;
+      for (const st of getTags(sDoc, "style")) {
+        const styleId = getAttr(st, "styleId");
+        if (!styleId) continue;
+        const nameVal = getAttr(getFirstDirect(st, "name") || st, "val").toLowerCase();
+        const basedOn = getAttr(getFirstDirect(st, "basedOn") || st, "val") || undefined;
+        const pPr = getFirstDirect(st, "pPr");
+        const rPr = getFirstDirect(st, "rPr");
 
-  let currentY = 25;
+        const szEl = getFirstDirect(rPr, "sz");
+        const szHalf = szEl ? parseInt(getAttr(szEl, "val"), 10) : NaN;
+        const rFonts = getFirstDirect(rPr, "rFonts");
+        const fontFamily = rFonts ? getAttr(rFonts, "ascii") || getAttr(rFonts, "hAnsi") || undefined : undefined;
+        const colorEl = getFirstDirect(rPr, "color");
+        const rawColor = colorEl ? getAttr(colorEl, "val") : "";
+        const colorHex = rawColor && rawColor !== "auto" ? `#${rawColor.replace(/^#/, "")}` : undefined;
 
-  const checkPageBreak = (neededHeight: number) => {
-    if (currentY + neededHeight > pageHeight - margin) {
-      pdf.addPage();
-      currentY = margin;
-    }
-  };
+        const jcVal = pPr ? getAttr(getFirstDirect(pPr, "jc") || pPr, "val") : "";
+        const align: DocxStyleDef["align"] =
+          jcVal === "center"
+            ? "center"
+            : jcVal === "right" || jcVal === "end"
+            ? "right"
+            : jcVal === "both"
+            ? "justify"
+            : jcVal === "left" || jcVal === "start"
+            ? "left"
+            : undefined;
 
-  // Document Title Header
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(18);
-  pdf.setTextColor(30, 41, 59);
+        const spacingEl = getFirstDirect(pPr, "spacing");
+        const befTwip = spacingEl ? parseInt(getAttr(spacingEl, "before"), 10) : NaN;
+        const aftTwip = spacingEl ? parseInt(getAttr(spacingEl, "after"), 10) : NaN;
 
-  const cleanFileName = file.name.replace(/\.[^/.]+$/, "");
-  pdf.text(cleanFileName, margin, currentY);
-  currentY += 8;
+        let isHeadingLevel: number | undefined;
+        const hMatch = (styleId + " " + nameVal).match(/heading\s*([1-6])/i);
+        if (hMatch) isHeadingLevel = parseInt(hMatch[1], 10);
+        else if (styleId.toLowerCase() === "title" || nameVal === "title") isHeadingLevel = 1;
 
-  pdf.setDrawColor(226, 232, 240);
-  pdf.setLineWidth(0.5);
-  pdf.line(margin, currentY, pageWidth - margin, currentY);
-  currentY += 8;
-
-  const paragraphs = getTags(docDoc, "p");
-  const totalParas = paragraphs.length;
-
-  for (let i = 0; i < totalParas; i++) {
-    const p = paragraphs[i];
-
-    const pStyleEl = getTags(p, "pStyle")[0];
-    const pStyle = pStyleEl ? getAttr(pStyleEl, "val") : "";
-    const isHeading1 = pStyle.toLowerCase().includes("heading1") || pStyle.toLowerCase().includes("title");
-    const isHeading2 = pStyle.toLowerCase().includes("heading2");
-    const isHeading3 = pStyle.toLowerCase().includes("heading3");
-
-    const numPr = getTags(p, "numPr")[0];
-    const isBullet = !!numPr;
-
-    const tRuns = getTags(p, "t");
-    let fullParaText = "";
-    for (let t = 0; t < tRuns.length; t++) {
-      fullParaText += tRuns[t].textContent || "";
-    }
-    fullParaText = fullParaText.trim();
-    if (!fullParaText) continue;
-
-    if (isHeading1) {
-      checkPageBreak(16);
-      currentY += 4;
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(15);
-      pdf.setTextColor(15, 23, 42);
-      const lines = pdf.splitTextToSize(fullParaText, contentWidth);
-      pdf.text(lines, margin, currentY);
-      currentY += lines.length * 6.5 + 4;
-    } else if (isHeading2) {
-      checkPageBreak(14);
-      currentY += 3;
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(13);
-      pdf.setTextColor(30, 41, 59);
-      const lines = pdf.splitTextToSize(fullParaText, contentWidth);
-      pdf.text(lines, margin, currentY);
-      currentY += lines.length * 5.8 + 3;
-    } else if (isHeading3) {
-      checkPageBreak(12);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(11);
-      pdf.setTextColor(51, 65, 85);
-      const lines = pdf.splitTextToSize(fullParaText, contentWidth);
-      pdf.text(lines, margin, currentY);
-      currentY += lines.length * 5.2 + 2;
-    } else if (isBullet) {
-      checkPageBreak(10);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(10.5);
-      pdf.setTextColor(51, 65, 85);
-
-      pdf.setFillColor(99, 102, 241);
-      pdf.circle(margin + 2, currentY - 1, 0.8, "F");
-
-      const lines = pdf.splitTextToSize(fullParaText, contentWidth - 8);
-      pdf.text(lines, margin + 6, currentY);
-      currentY += lines.length * 5.0 + 2.5;
-    } else {
-      checkPageBreak(10);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(10);
-      pdf.setTextColor(71, 85, 105);
-      const lines = pdf.splitTextToSize(fullParaText, contentWidth);
-      pdf.text(lines, margin, currentY);
-      currentY += lines.length * 4.8 + 3;
-    }
-
-    if (onProgress) {
-      onProgress(0.4 + (0.55 * (i + 1)) / totalParas);
+        stylesMap[styleId] = {
+          basedOn,
+          fontFamily,
+          fontSizePt: !Number.isNaN(szHalf) && szHalf > 0 ? szHalf / 2 : undefined,
+          bold: parseBoolTag(rPr, "b"),
+          italic: parseBoolTag(rPr, "i"),
+          colorHex,
+          align,
+          spaceBeforePt: !Number.isNaN(befTwip) ? befTwip / 20 : undefined,
+          spaceAfterPt: !Number.isNaN(aftTwip) ? aftTwip / 20 : undefined,
+          isHeadingLevel,
+        };
+      }
+    } catch {
+      // ignore malformed styles.xml
     }
   }
 
-  if (onProgress) onProgress(1.0);
-  return pdf.output("blob");
+  const resolveStyle = (styleId: string | undefined, depth = 0): DocxStyleDef => {
+    if (!styleId || depth > 6) return {};
+    const cur = stylesMap[styleId];
+    if (!cur) {
+      const lower = styleId.toLowerCase();
+      if (lower.includes("heading1") || lower === "title") return { fontSizePt: 20, bold: true, isHeadingLevel: 1, spaceBeforePt: 10, spaceAfterPt: 6 };
+      if (lower.includes("heading2")) return { fontSizePt: 16, bold: true, isHeadingLevel: 2, spaceBeforePt: 8, spaceAfterPt: 4 };
+      if (lower.includes("heading3")) return { fontSizePt: 13.5, bold: true, isHeadingLevel: 3, spaceBeforePt: 6, spaceAfterPt: 3 };
+      return {};
+    }
+    const base = cur.basedOn ? resolveStyle(cur.basedOn, depth + 1) : {};
+    const fallbackHeadingSizes: Record<number, number> = { 1: 20, 2: 16, 3: 13.5, 4: 12, 5: 11, 6: 10.5 };
+    const hLvl = cur.isHeadingLevel ?? base.isHeadingLevel;
+    return {
+      fontFamily: cur.fontFamily || base.fontFamily,
+      fontSizePt: cur.fontSizePt ?? base.fontSizePt ?? (hLvl ? fallbackHeadingSizes[hLvl] : undefined),
+      bold: cur.bold ?? base.bold ?? (hLvl ? true : undefined),
+      italic: cur.italic ?? base.italic,
+      colorHex: cur.colorHex || base.colorHex,
+      align: cur.align || base.align,
+      spaceBeforePt: cur.spaceBeforePt ?? base.spaceBeforePt,
+      spaceAfterPt: cur.spaceAfterPt ?? base.spaceAfterPt,
+      isHeadingLevel: hLvl,
+    };
+  };
+
+  // 2. Parse word/numbering.xml (bullets & numbered lists)
+  const numFmtMap: Record<string, { fmt: string; lvlText: string; font: string }> = {};
+  const numberingFile = zip.file("word/numbering.xml");
+  if (numberingFile) {
+    try {
+      const nDoc = domParser.parseFromString(await numberingFile.async("text"), "text/xml");
+      const abstractMap: Record<string, Record<string, { fmt: string; lvlText: string; font: string }>> = {};
+      for (const abs of getTags(nDoc, "abstractNum")) {
+        const absId = getAttr(abs, "abstractNumId");
+        if (!absId) continue;
+        abstractMap[absId] = {};
+        for (const lvl of getDirectElements(abs, "lvl")) {
+          const ilvl = getAttr(lvl, "ilvl") || "0";
+          const fmt = getAttr(getFirstDirect(lvl, "numFmt") || lvl, "val") || "bullet";
+          const lvlText = getAttr(getFirstDirect(lvl, "lvlText") || lvl, "val") || "•";
+          const rPr = getFirstDirect(lvl, "rPr");
+          const rFonts = getFirstDirect(rPr, "rFonts");
+          const font = rFonts ? getAttr(rFonts, "ascii") || getAttr(rFonts, "hAnsi") : "";
+          abstractMap[absId][ilvl] = { fmt, lvlText, font };
+        }
+      }
+      for (const num of getTags(nDoc, "num")) {
+        const numId = getAttr(num, "numId");
+        const absId = getAttr(getFirstDirect(num, "abstractNumId") || num, "val");
+        if (numId && absId && abstractMap[absId]) {
+          for (const [ilvl, info] of Object.entries(abstractMap[absId])) {
+            numFmtMap[`${numId}:${ilvl}`] = info;
+          }
+        }
+      }
+    } catch {
+      // ignore malformed numbering.xml
+    }
+  }
+
+  // 3. Parse word/_rels/document.xml.rels for embedded images
+  const imageRelMap: Record<string, string> = {};
+  const relsFile = zip.file("word/_rels/document.xml.rels");
+  if (relsFile) {
+    try {
+      const rDoc = domParser.parseFromString(await relsFile.async("text"), "text/xml");
+      for (const rel of getTags(rDoc, "Relationship")) {
+        const id = getAttr(rel, "Id");
+        const target = getAttr(rel, "Target");
+        const type = getAttr(rel, "Type");
+        if (id && target && type.toLowerCase().includes("image")) {
+          imageRelMap[id] = resolveZipPath("word", target);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // 4. Page dimensions & margins from <w:sectPr> (1 pt = 20 twips, default A4 595.28 x 841.89 pt)
+  let pageWidthPt = 595.28;
+  let pageHeightPt = 841.89;
+  const marginsPt = { top: 54, right: 54, bottom: 54, left: 54 };
+
+  const sectPr = getTags(docDoc, "sectPr").slice(-1)[0];
+  if (sectPr) {
+    const pgSz = getFirstDirect(sectPr, "pgSz") || getTags(sectPr, "pgSz")[0];
+    if (pgSz) {
+      const wTwip = parseInt(getAttr(pgSz, "w"), 10);
+      const hTwip = parseInt(getAttr(pgSz, "h"), 10);
+      const orient = getAttr(pgSz, "orient").toLowerCase();
+      if (!Number.isNaN(wTwip) && !Number.isNaN(hTwip) && wTwip > 1000 && hTwip > 1000) {
+        pageWidthPt = wTwip / 20;
+        pageHeightPt = hTwip / 20;
+        if (orient === "landscape" && pageWidthPt < pageHeightPt) {
+          [pageWidthPt, pageHeightPt] = [pageHeightPt, pageWidthPt];
+        }
+      }
+    }
+    const pgMar = getFirstDirect(sectPr, "pgMar") || getTags(sectPr, "pgMar")[0];
+    if (pgMar) {
+      const t = parseInt(getAttr(pgMar, "top"), 10);
+      const r = parseInt(getAttr(pgMar, "right"), 10);
+      const b = parseInt(getAttr(pgMar, "bottom"), 10);
+      const l = parseInt(getAttr(pgMar, "left"), 10);
+      if (!Number.isNaN(t) && t >= 0) marginsPt.top = Math.min(144, t / 20);
+      if (!Number.isNaN(r) && r >= 0) marginsPt.right = Math.min(144, r / 20);
+      if (!Number.isNaN(b) && b >= 0) marginsPt.bottom = Math.min(144, b / 20);
+      if (!Number.isNaN(l) && l >= 0) marginsPt.left = Math.min(144, l / 20);
+    }
+  }
+
+  // 5. Parse <w:body> elements in document order
+  const body = getTags(docDoc, "body")[0] || docDoc.documentElement;
+  const blocks: StyledDocBlock[] = [];
+  const numCounters: Record<string, number> = {};
+
+  const parseParagraphElement = async (
+    p: Element,
+    cellDefaults?: { fontSizePt?: number; bold?: boolean }
+  ): Promise<StyledDocBlock[]> => {
+    const outBlocks: StyledDocBlock[] = [];
+    const pPr = getFirstDirect(p, "pPr");
+    const pStyleId = pPr ? getAttr(getFirstDirect(pPr, "pStyle") || pPr, "val") : "";
+    const styleDef = resolveStyle(pStyleId);
+
+    const jcEl = getFirstDirect(pPr, "jc");
+    const jcVal = jcEl ? getAttr(jcEl, "val") : "";
+    const align: "left" | "center" | "right" | "justify" =
+      jcVal === "center"
+        ? "center"
+        : jcVal === "right" || jcVal === "end"
+        ? "right"
+        : jcVal === "both"
+        ? "justify"
+        : jcVal === "left" || jcVal === "start"
+        ? "left"
+        : styleDef.align || "left";
+
+    const indEl = getFirstDirect(pPr, "ind");
+    let indentPt = indEl ? (parseInt(getAttr(indEl, "left") || getAttr(indEl, "start") || "0", 10) || 0) / 20 : 0;
+
+    const spacingEl = getFirstDirect(pPr, "spacing");
+    const spaceBeforePt =
+      spacingEl && getAttr(spacingEl, "before")
+        ? (parseInt(getAttr(spacingEl, "before"), 10) || 0) / 20
+        : styleDef.spaceBeforePt ?? 0;
+    const spaceAfterPt =
+      spacingEl && getAttr(spacingEl, "after")
+        ? (parseInt(getAttr(spacingEl, "after"), 10) || 0) / 20
+        : styleDef.spaceAfterPt ?? 5;
+    const lineTwip = spacingEl ? parseInt(getAttr(spacingEl, "line"), 10) : NaN;
+    const lineRule = spacingEl ? getAttr(spacingEl, "lineRule") : "auto";
+    const lineSpacingMult =
+      !Number.isNaN(lineTwip) && lineRule !== "exact" && lineTwip > 120
+        ? Math.max(1.0, Math.min(2.5, lineTwip / 240))
+        : 1.28;
+
+    const shdEl = getFirstDirect(pPr, "shd");
+    const shdFill = shdEl ? getAttr(shdEl, "fill") : "";
+    const shadingHex = shdFill && shdFill !== "auto" && shdFill !== "FFFFFF" ? `#${shdFill}` : undefined;
+
+    // List bullet / numbering
+    let bullet: string | undefined;
+    const numPr = getFirstDirect(pPr, "numPr");
+    if (numPr) {
+      const ilvl = getAttr(getFirstDirect(numPr, "ilvl") || numPr, "val") || "0";
+      const numId = getAttr(getFirstDirect(numPr, "numId") || numPr, "val") || "0";
+      if (numId !== "0") {
+        const key = `${numId}:${ilvl}`;
+        const info = numFmtMap[key];
+        const lvlNum = parseInt(ilvl, 10) || 0;
+        if (indentPt === 0) indentPt = (lvlNum + 1) * 14;
+        if (!info || info.fmt === "bullet") {
+          const mapped = info ? replacePuaSymbols(info.lvlText, info.font) : "•";
+          bullet = mapped.trim() || "•";
+        } else {
+          numCounters[key] = (numCounters[key] || 0) + 1;
+          bullet = `${numCounters[key]}.`;
+        }
+      }
+    }
+
+    const runs: StyledRun[] = [];
+    const collectRunsFromContainer = async (container: Element) => {
+      for (const child of getDirectElements(container)) {
+        const ln = child.localName || (child.tagName.includes(":") ? child.tagName.split(":")[1] : child.tagName);
+        if (ln === "hyperlink" || ln === "ins" || ln === "smartTag" || ln === "sdtContent") {
+          await collectRunsFromContainer(child);
+          continue;
+        }
+        if (ln !== "r") continue;
+
+        const rPr = getFirstDirect(child, "rPr");
+        const rStyleId = rPr ? getAttr(getFirstDirect(rPr, "rStyle") || rPr, "val") : "";
+        const rStyle = resolveStyle(rStyleId);
+
+        const szEl = getFirstDirect(rPr, "sz");
+        const szHalf = szEl ? parseInt(getAttr(szEl, "val"), 10) : NaN;
+        const fontSizePt =
+          !Number.isNaN(szHalf) && szHalf > 0
+            ? szHalf / 2
+            : rStyle.fontSizePt ?? styleDef.fontSizePt ?? cellDefaults?.fontSizePt ?? defaultFontSizePt;
+
+        const bold = parseBoolTag(rPr, "b") ?? rStyle.bold ?? styleDef.bold ?? cellDefaults?.bold ?? false;
+        const italic = parseBoolTag(rPr, "i") ?? rStyle.italic ?? styleDef.italic ?? false;
+        const uEl = getFirstDirect(rPr, "u");
+        const uVal = uEl ? getAttr(uEl, "val") : "";
+        const underline = Boolean(uEl && uVal !== "none" && uVal !== "0" && uVal !== "false");
+        const strike = parseBoolTag(rPr, "strike") ?? parseBoolTag(rPr, "dstrike") ?? false;
+
+        const vertAlign = rPr ? getAttr(getFirstDirect(rPr, "vertAlign") || rPr, "val") : "";
+        const script: "super" | "sub" | undefined =
+          vertAlign === "superscript" ? "super" : vertAlign === "subscript" ? "sub" : undefined;
+
+        const rFonts = getFirstDirect(rPr, "rFonts");
+        const rawFont =
+          (rFonts ? getAttr(rFonts, "ascii") || getAttr(rFonts, "hAnsi") : "") ||
+          rStyle.fontFamily ||
+          styleDef.fontFamily ||
+          defaultFontFamily;
+
+        const colorEl = getFirstDirect(rPr, "color");
+        const rawCol = colorEl ? getAttr(colorEl, "val") : "";
+        const colorHex =
+          rawCol && rawCol !== "auto"
+            ? `#${rawCol.replace(/^#/, "")}`
+            : rStyle.colorHex || styleDef.colorHex || "#181A20";
+
+        for (const rChild of getDirectElements(child)) {
+          const rTag = rChild.localName || (rChild.tagName.includes(":") ? rChild.tagName.split(":")[1] : rChild.tagName);
+          if (rTag === "t") {
+            const txt = replacePuaSymbols(rChild.textContent || "", rawFont);
+            if (txt) {
+              runs.push({
+                text: txt,
+                fontFamily: rawFont,
+                fontSizePt,
+                bold,
+                italic,
+                underline,
+                strike,
+                script,
+                colorHex,
+              });
+            }
+          } else if (rTag === "sym") {
+            const sFont = getAttr(rChild, "font") || rawFont;
+            const sChar = getAttr(rChild, "char");
+            const mapped = mapLegacySymbolCode(sChar, sFont);
+            if (mapped) {
+              runs.push({
+                text: mapped,
+                fontFamily: defaultFontFamily,
+                fontSizePt,
+                bold,
+                italic: false,
+                underline,
+                strike,
+                script,
+                colorHex,
+              });
+            }
+          } else if (rTag === "tab") {
+            runs.push({ text: "    ", fontFamily: rawFont, fontSizePt, colorHex });
+          } else if (rTag === "br" || rTag === "cr") {
+            if (getAttr(rChild, "type") === "page") {
+              outBlocks.push({ kind: "pageBreak" });
+            } else {
+              runs.push({ text: "\n", fontFamily: rawFont, fontSizePt, colorHex });
+            }
+          } else if (rTag === "drawing" || rTag === "pict") {
+            const blip = getTags(rChild, "blip")[0];
+            const embedId = blip ? getAttr(blip, "embed") : "";
+            const mediaPath = imageRelMap[embedId];
+            if (mediaPath) {
+              const mediaFile = zip.file(mediaPath);
+              if (mediaFile) {
+                const uint8 = await mediaFile.async("uint8array");
+                const detected = detectRasterImage(uint8);
+                if (detected) {
+                  const base64 = await mediaFile.async("base64");
+                  const extent = getTags(rChild, "extent")[0];
+                  const cx = extent ? parseInt(getAttr(extent, "cx"), 10) : NaN;
+                  const cy = extent ? parseInt(getAttr(extent, "cy"), 10) : NaN;
+                  let widthPt = !Number.isNaN(cx) && cx > 0 ? cx / 12700 : 0;
+                  let heightPt = !Number.isNaN(cy) && cy > 0 ? cy / 12700 : 0;
+                  if (!widthPt || !heightPt) {
+                    const dims = readImageDimensions(uint8) || { width: 320, height: 200 };
+                    widthPt = dims.width * 0.75;
+                    heightPt = dims.height * 0.75;
+                  }
+                  outBlocks.push({
+                    kind: "image",
+                    dataUrl: `data:${detected.mimeType};base64,${base64}`,
+                    pdfFormat: detected.pdfFormat,
+                    widthPt,
+                    heightPt,
+                    align: align === "justify" ? "left" : align,
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+
+    await collectRunsFromContainer(p);
+
+    if (runs.length > 0 || bullet) {
+      outBlocks.unshift({
+        kind: "paragraph",
+        align,
+        indentPt,
+        spaceBeforePt,
+        spaceAfterPt,
+        lineSpacingMult,
+        bullet,
+        shadingHex,
+        runs: runs.length > 0 ? runs : [{ text: " ", fontSizePt: defaultFontSizePt }],
+      });
+    }
+
+    return outBlocks;
+  };
+
+  for (const child of getDirectElements(body)) {
+    const tag = child.localName || (child.tagName.includes(":") ? child.tagName.split(":")[1] : child.tagName);
+    if (tag === "p") {
+      const pBlocks = await parseParagraphElement(child);
+      blocks.push(...pBlocks);
+    } else if (tag === "tbl") {
+      const grid = getFirstDirect(child, "tblGrid");
+      const colWidthsPt = grid
+        ? getDirectElements(grid, "gridCol")
+            .map((c) => (parseInt(getAttr(c, "w"), 10) || 0) / 20)
+            .filter((w) => w > 0)
+        : undefined;
+
+      const rows: StyledTableCell[][] = [];
+      for (const tr of getDirectElements(child, "tr")) {
+        const rowCells: StyledTableCell[] = [];
+        for (const tc of getDirectElements(tr, "tc")) {
+          const tcPr = getFirstDirect(tc, "tcPr");
+          const shd = getFirstDirect(tcPr, "shd");
+          const fill = shd ? getAttr(shd, "fill") : "";
+          const shadingHex =
+            fill && fill !== "auto" && fill.toUpperCase() !== "FFFFFF" ? `#${fill.replace(/^#/, "")}` : undefined;
+
+          const cellRuns: StyledRun[] = [];
+          let cellAlign: "left" | "center" | "right" = "left";
+          const cellParas = getDirectElements(tc, "p");
+          for (let cp = 0; cp < cellParas.length; cp++) {
+            const pBlocks = await parseParagraphElement(cellParas[cp], {
+              fontSizePt: Math.max(8.5, defaultFontSizePt - 0.5),
+            });
+            for (const pb of pBlocks) {
+              if (pb.kind === "paragraph") {
+                if (cp === 0 && (pb.align === "center" || pb.align === "right")) {
+                  cellAlign = pb.align;
+                }
+                if (cellRuns.length > 0) cellRuns.push({ text: "\n" });
+                if (pb.bullet) cellRuns.push({ text: `${pb.bullet} ` });
+                cellRuns.push(...pb.runs);
+              }
+            }
+          }
+          rowCells.push({
+            shadingHex,
+            align: cellAlign,
+            runs: cellRuns,
+          });
+        }
+        if (rowCells.length > 0) rows.push(rowCells);
+      }
+      if (rows.length > 0) {
+        blocks.push({
+          kind: "table",
+          colWidthsPt: colWidthsPt && colWidthsPt.length > 0 ? colWidthsPt : undefined,
+          rows,
+        });
+      }
+    }
+  }
+
+  return {
+    pageWidthPt,
+    pageHeightPt,
+    marginsPt,
+    defaultFontFamily,
+    defaultFontSizePt,
+    blocks,
+  };
+}
+
+export async function docxToPdf(
+  file: File,
+  onProgress?: (progress: number) => void
+): Promise<Blob> {
+  if (onProgress) onProgress(0.15);
+  const spec = await parseDocxRich(file);
+  if (onProgress) onProgress(0.45);
+  return renderStyledDocumentToPdf(spec, onProgress);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1332,69 +1812,84 @@ export async function presentationToHtml(file: File): Promise<string> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function docxToText(file: File): Promise<string> {
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
-  const docXmlFile = zip.file("word/document.xml");
-  if (!docXmlFile) {
-    throw new Error("Invalid DOCX file: word/document.xml not found");
-  }
-  const docXmlText = await docXmlFile.async("text");
-  const domParser = new DOMParser();
-  const docDoc = domParser.parseFromString(docXmlText, "text/xml");
-
-  const paragraphs = getTags(docDoc, "p");
+  const spec = await parseDocxRich(file);
   const lines: string[] = [];
 
-  for (let i = 0; i < paragraphs.length; i++) {
-    const p = paragraphs[i];
-    const isBullet = !!getTags(p, "numPr")[0];
-    const tRuns = getTags(p, "t");
-    let fullParaText = "";
-    for (let t = 0; t < tRuns.length; t++) {
-      fullParaText += tRuns[t].textContent || "";
+  for (const block of spec.blocks) {
+    if (block.kind === "paragraph") {
+      const fullParaText = block.runs.map((r) => r.text).join("").trim();
+      if (!fullParaText) continue;
+      lines.push(block.bullet ? `${block.bullet} ${fullParaText}` : fullParaText);
+    } else if (block.kind === "table") {
+      const tableLines = block.rows.map((row) =>
+        row.map((cell) => cell.runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim()).join("  |  ")
+      );
+      if (tableLines.length > 0) lines.push(tableLines.join("\n"));
     }
-    fullParaText = fullParaText.trim();
-    if (!fullParaText) continue;
-    lines.push(isBullet ? `• ${fullParaText}` : fullParaText);
   }
 
   return lines.join("\n\n");
 }
 
 export async function docxToHtml(file: File): Promise<string> {
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
-  const docXmlFile = zip.file("word/document.xml");
-  if (!docXmlFile) {
-    throw new Error("Invalid DOCX file: word/document.xml not found");
-  }
-  const docXmlText = await docXmlFile.async("text");
-  const domParser = new DOMParser();
-  const docDoc = domParser.parseFromString(docXmlText, "text/xml");
-
+  const spec = await parseDocxRich(file);
   const cleanTitle = escapeHtml(file.name.replace(/\.[^/.]+$/, ""));
   const bodyBlocks: string[] = [];
-  const paragraphs = getTags(docDoc, "p");
 
-  for (let i = 0; i < paragraphs.length; i++) {
-    const p = paragraphs[i];
-    const pStyleEl = getTags(p, "pStyle")[0];
-    const pStyle = (pStyleEl ? getAttr(pStyleEl, "val") : "").toLowerCase();
-    const isBullet = !!getTags(p, "numPr")[0];
-    const tRuns = getTags(p, "t");
-    let text = "";
-    for (let t = 0; t < tRuns.length; t++) {
-      text += tRuns[t].textContent || "";
-    }
-    text = text.trim();
-    if (!text) continue;
+  const renderRunsHtml = (runs: StyledRun[]): string =>
+    runs
+      .map((r) => {
+        let html = escapeHtml(r.text).replace(/\n/g, "<br/>");
+        if (!html) return "";
+        if (r.bold) html = `<strong>${html}</strong>`;
+        if (r.italic) html = `<em>${html}</em>`;
+        if (r.underline) html = `<u>${html}</u>`;
+        if (r.strike) html = `<s>${html}</s>`;
+        if (r.script === "super") html = `<sup>${html}</sup>`;
+        if (r.script === "sub") html = `<sub>${html}</sub>`;
+        const styles: string[] = [];
+        if (r.fontSizePt && Math.abs(r.fontSizePt - (spec.defaultFontSizePt || 11)) > 0.5) {
+          styles.push(`font-size:${r.fontSizePt}pt`);
+        }
+        if (r.colorHex && r.colorHex.toUpperCase() !== "#181A20" && r.colorHex.toUpperCase() !== "#000000") {
+          styles.push(`color:${r.colorHex}`);
+        }
+        return styles.length > 0 ? `<span style="${styles.join(";")}">${html}</span>` : html;
+      })
+      .join("");
 
-    if (pStyle.includes("heading1") || pStyle.includes("title")) {
-      bodyBlocks.push(`<h2>${escapeHtml(text)}</h2>`);
-    } else if (pStyle.includes("heading2")) {
-      bodyBlocks.push(`<h3>${escapeHtml(text)}</h3>`);
-    } else if (isBullet) {
-      bodyBlocks.push(`<li>${escapeHtml(text)}</li>`);
-    } else {
-      bodyBlocks.push(`<p>${escapeHtml(text)}</p>`);
+  for (const block of spec.blocks) {
+    if (block.kind === "paragraph") {
+      const inner = renderRunsHtml(block.runs);
+      if (!inner.trim()) continue;
+      const alignStyle = block.align && block.align !== "left" ? ` style="text-align:${block.align}"` : "";
+      const firstSize = block.runs[0]?.fontSizePt || spec.defaultFontSizePt || 11;
+      if (block.bullet) {
+        bodyBlocks.push(`<p${alignStyle}>${escapeHtml(block.bullet)} ${inner}</p>`);
+      } else if (block.runs[0]?.bold && firstSize >= 18) {
+        bodyBlocks.push(`<h2${alignStyle}>${inner}</h2>`);
+      } else if (block.runs[0]?.bold && firstSize >= 14.5) {
+        bodyBlocks.push(`<h3${alignStyle}>${inner}</h3>`);
+      } else {
+        bodyBlocks.push(`<p${alignStyle}>${inner}</p>`);
+      }
+    } else if (block.kind === "table") {
+      const rowsHtml = block.rows
+        .map(
+          (row) =>
+            `<tr>${row
+              .map((cell) => {
+                const bg = cell.shadingHex ? ` style="background:${cell.shadingHex}"` : "";
+                return `<td${bg}>${renderRunsHtml(cell.runs)}</td>`;
+              })
+              .join("")}</tr>`
+        )
+        .join("\n      ");
+      bodyBlocks.push(`<table>\n      ${rowsHtml}\n    </table>`);
+    } else if (block.kind === "image") {
+      bodyBlocks.push(
+        `<p style="text-align:${block.align || "center"}"><img src="${block.dataUrl}" alt="" style="max-width:100%;width:${Math.round(block.widthPt * 1.333)}px;height:auto;"/></p>`
+      );
     }
   }
 
@@ -1404,14 +1899,14 @@ export async function docxToHtml(file: File): Promise<string> {
   <meta charset="UTF-8">
   <title>${cleanTitle}</title>
   <style>
-    body { font-family: Inter, system-ui, sans-serif; background: #EEF1F6; color: #181A20; margin: 0; padding: 40px 20px; line-height: 1.65; }
+    body { font-family: "${escapeHtml(spec.defaultFontFamily || "Inter")}", Inter, system-ui, sans-serif; background: #EEF1F6; color: #181A20; margin: 0; padding: 40px 20px; line-height: 1.65; }
     article { max-width: 820px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 36px; }
-    h1 { margin-top: 0; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    td, th { border: 1px solid #CBD5E1; padding: 8px 10px; vertical-align: top; }
   </style>
 </head>
 <body>
   <article>
-    <h1>${cleanTitle}</h1>
     ${bodyBlocks.join("\n    ")}
   </article>
 </body>

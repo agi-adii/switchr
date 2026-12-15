@@ -1,5 +1,10 @@
 import type jsPDF from "jspdf";
 import JSZip from "jszip";
+import {
+  mapLegacySymbolCode,
+  normalizeForJsPdfWinAnsi,
+  replacePuaSymbols,
+} from "./unicode-symbols";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types for Visual PPTX Slide Representation
@@ -38,6 +43,7 @@ export interface VisualTextRun {
   italic: boolean;
   underline: boolean;
   strike: boolean;
+  script?: "super" | "sub";
   color: RgbaColor;
 }
 
@@ -48,6 +54,7 @@ export interface VisualParagraph {
   spaceBeforePt: number;
   spaceAfterPt: number;
   lineSpacingMult: number;
+  lineSpacingPt?: number;
   runs: VisualTextRun[];
 }
 
@@ -79,6 +86,7 @@ export type VisualElement =
       dataUrl: string;
       mimeType: string;
       pdfFormat: "PNG" | "JPEG" | "WEBP" | null;
+      crop?: { l: number; t: number; r: number; b: number };
       stroke?: VisualStroke;
     }
   | {
@@ -104,6 +112,8 @@ export interface VisualSlide {
   slideNumber: number;
   widthEmu: number;
   heightEmu: number;
+  widthPt: number;
+  heightPt: number;
   widthMm: number;
   heightMm: number;
   orientation: "landscape" | "portrait";
@@ -114,6 +124,8 @@ export interface VisualSlide {
 export interface VisualPresentation {
   widthEmu: number;
   heightEmu: number;
+  widthPt: number;
+  heightPt: number;
   widthMm: number;
   heightMm: number;
   orientation: "landscape" | "portrait";
@@ -126,6 +138,22 @@ interface ThemeData {
   minorFont: string;
 }
 
+interface LevelStyleDefaults {
+  fontSizePt?: number;
+  bold?: boolean;
+  color?: RgbaColor;
+  align?: "left" | "center" | "right" | "justify";
+  bullet?: string;
+  buAutoNum?: boolean;
+  buNone?: boolean;
+}
+
+interface MasterTxStyles {
+  titleLevels: Record<number, LevelStyleDefaults>;
+  bodyLevels: Record<number, LevelStyleDefaults>;
+  otherLevels: Record<number, LevelStyleDefaults>;
+}
+
 interface PlaceholderDefaults {
   xfrm?: VisualTransform;
   fill?: VisualFill;
@@ -135,6 +163,7 @@ interface PlaceholderDefaults {
   defaultBold?: boolean;
   defaultColor?: RgbaColor;
   defaultAlign?: "left" | "center" | "right" | "justify";
+  levels?: Record<number, LevelStyleDefaults>;
 }
 
 // 1 inch = 914400 EMUs, 1 pt = 12700 EMUs, 1 mm = 36000 EMUs
@@ -706,6 +735,79 @@ async function parseBackground(
   return undefined;
 }
 
+function parseLevelContainer(
+  container: Element | undefined,
+  theme: ThemeData,
+  clrMap: Record<string, string>
+): Record<number, LevelStyleDefaults> {
+  const levels: Record<number, LevelStyleDefaults> = {};
+  if (!container) return levels;
+  for (let lvl = 1; lvl <= 9; lvl++) {
+    const pPr = getFirstDirectChild(container, `lvl${lvl}pPr`) || getTags(container, `lvl${lvl}pPr`)[0];
+    if (!pPr) continue;
+    const defRPr = getFirstDirectChild(pPr, "defRPr") || getTags(pPr, "defRPr")[0];
+    const sz = defRPr ? parseInt(getAttr(defRPr, "sz"), 10) : NaN;
+    const algn = getAttr(pPr, "algn");
+    const buNone = Boolean(getFirstDirectChild(pPr, "buNone"));
+    const buAutoNum = Boolean(getFirstDirectChild(pPr, "buAutoNum"));
+    const buFontEl = getFirstDirectChild(pPr, "buFont");
+    const buFont = getAttr(buFontEl, "typeface");
+    const buCharEl = getFirstDirectChild(pPr, "buChar");
+    const rawBuChar = buCharEl ? getAttr(buCharEl, "char") : "";
+    const bullet = rawBuChar ? mapLegacySymbolCode(rawBuChar, buFont) : undefined;
+
+    levels[lvl - 1] = {
+      fontSizePt: !Number.isNaN(sz) ? sz / 100 : undefined,
+      bold: defRPr && getAttr(defRPr, "b") !== "" ? getAttr(defRPr, "b") === "1" || getAttr(defRPr, "b") === "true" : undefined,
+      color: defRPr ? resolveColorNode(getFirstDirectChild(defRPr, "solidFill"), theme, clrMap) : undefined,
+      align:
+        algn === "ctr" ? "center" : algn === "r" ? "right" : algn === "just" ? "justify" : algn === "l" ? "left" : undefined,
+      bullet,
+      buAutoNum: buAutoNum || undefined,
+      buNone: buNone || undefined,
+    };
+  }
+  return levels;
+}
+
+function mergeLevelMaps(
+  base?: Record<number, LevelStyleDefaults>,
+  override?: Record<number, LevelStyleDefaults>
+): Record<number, LevelStyleDefaults> {
+  const merged: Record<number, LevelStyleDefaults> = {};
+  for (let i = 0; i < 9; i++) {
+    const b = base?.[i];
+    const o = override?.[i];
+    if (!b && !o) continue;
+    merged[i] = {
+      fontSizePt: o?.fontSizePt ?? b?.fontSizePt,
+      bold: o?.bold ?? b?.bold,
+      color: o?.color ?? b?.color,
+      align: o?.align ?? b?.align,
+      bullet: o?.buNone ? undefined : o?.bullet ?? b?.bullet,
+      buAutoNum: o?.buNone ? false : o?.buAutoNum ?? b?.buAutoNum,
+      buNone: o?.buNone ?? b?.buNone,
+    };
+  }
+  return merged;
+}
+
+function parseMasterTxStyles(
+  doc: globalThis.Document,
+  theme: ThemeData,
+  clrMap: Record<string, string>
+): MasterTxStyles {
+  const txStyles = getTags(doc, "txStyles")[0];
+  const titleStyle = txStyles ? getFirstDirectChild(txStyles, "titleStyle") || getTags(txStyles, "titleStyle")[0] : undefined;
+  const bodyStyle = txStyles ? getFirstDirectChild(txStyles, "bodyStyle") || getTags(txStyles, "bodyStyle")[0] : undefined;
+  const otherStyle = txStyles ? getFirstDirectChild(txStyles, "otherStyle") || getTags(txStyles, "otherStyle")[0] : undefined;
+  return {
+    titleLevels: parseLevelContainer(titleStyle, theme, clrMap),
+    bodyLevels: parseLevelContainer(bodyStyle, theme, clrMap),
+    otherLevels: parseLevelContainer(otherStyle, theme, clrMap),
+  };
+}
+
 function collectPlaceholders(
   doc: globalThis.Document,
   theme: ThemeData,
@@ -723,32 +825,18 @@ function collectPlaceholders(
     const anchor: "top" | "middle" | "bottom" | undefined =
       anchorAttr === "ctr" ? "middle" : anchorAttr === "b" ? "bottom" : anchorAttr === "t" ? "top" : undefined;
 
-    // Extract default run style from lstStyle lvl1pPr or first paragraph
-    const lvl1 = txBody ? getTags(txBody, "lvl1pPr")[0] : undefined;
-    const defRPr = lvl1 ? getTags(lvl1, "defRPr")[0] : undefined;
-    const szRaw = defRPr ? parseInt(getAttr(defRPr, "sz"), 10) : NaN;
-    const defaultFontSizePt = !Number.isNaN(szRaw) ? szRaw / 100 : undefined;
-    const defaultBold = defRPr ? getAttr(defRPr, "b") === "1" : undefined;
-    const defaultColor = defRPr ? resolveColorNode(getFirstDirectChild(defRPr, "solidFill"), theme, clrMap) : undefined;
-    const algnAttr = lvl1 ? getAttr(lvl1, "algn") : "";
-    const defaultAlign =
-      algnAttr === "ctr"
-        ? "center"
-        : algnAttr === "r"
-        ? "right"
-        : algnAttr === "just"
-        ? "justify"
-        : algnAttr === "l"
-        ? "left"
-        : undefined;
+    const lstStyle = txBody ? getFirstDirectChild(txBody, "lstStyle") || getTags(txBody, "lstStyle")[0] : undefined;
+    const levels = parseLevelContainer(lstStyle, theme, clrMap);
+    const lvl0 = levels[0];
 
     const entry: PlaceholderDefaults = {
       xfrm,
       anchor,
-      defaultFontSizePt,
-      defaultBold,
-      defaultColor,
-      defaultAlign,
+      defaultFontSizePt: lvl0?.fontSizePt,
+      defaultBold: lvl0?.bold,
+      defaultColor: lvl0?.color,
+      defaultAlign: lvl0?.align,
+      levels,
     };
 
     const type = getAttr(ph, "type");
@@ -769,36 +857,25 @@ function parseParagraphs(
     bold: boolean;
     color: RgbaColor;
     align: "left" | "center" | "right" | "justify";
+    inheritedLevels?: Record<number, LevelStyleDefaults>;
+    fontScale?: number;
+    lnSpcReduction?: number;
   }
 ): VisualParagraph[] {
   if (!txBody) return [];
   const paragraphs: VisualParagraph[] = [];
 
-  // Optional shape-level lstStyle level defaults
-  const lvlDefaults: Record<number, { fontSizePt?: number; bold?: boolean; color?: RgbaColor; align?: "left" | "center" | "right" | "justify" }> = {};
   const lstStyle = getFirstDirectChild(txBody, "lstStyle");
-  if (lstStyle) {
-    for (let lvl = 1; lvl <= 5; lvl++) {
-      const pPr = getFirstDirectChild(lstStyle, `lvl${lvl}pPr`);
-      if (!pPr) continue;
-      const defRPr = getFirstDirectChild(pPr, "defRPr");
-      const sz = defRPr ? parseInt(getAttr(defRPr, "sz"), 10) : NaN;
-      const algn = getAttr(pPr, "algn");
-      lvlDefaults[lvl - 1] = {
-        fontSizePt: !Number.isNaN(sz) ? sz / 100 : undefined,
-        bold: defRPr && getAttr(defRPr, "b") ? getAttr(defRPr, "b") === "1" : undefined,
-        color: defRPr ? resolveColorNode(getFirstDirectChild(defRPr, "solidFill"), theme, clrMap) : undefined,
-        align:
-          algn === "ctr" ? "center" : algn === "r" ? "right" : algn === "just" ? "justify" : algn === "l" ? "left" : undefined,
-      };
-    }
-  }
+  const shapeLevels = parseLevelContainer(lstStyle, theme, clrMap);
+  const lvlDefaults = mergeLevelMaps(defaults.inheritedLevels, shapeLevels);
+  const fontScale = defaults.fontScale ?? 1;
+  const lnSpcScale = 1 - (defaults.lnSpcReduction ?? 0);
 
   let autoNumCounter = 1;
   for (const p of getDirectChildren(txBody, "p")) {
     const pPr = getFirstDirectChild(p, "pPr");
     const level = pPr ? parseInt(getAttr(pPr, "lvl") || "0", 10) || 0 : 0;
-    const lvlDef = lvlDefaults[level] || {};
+    const lvlDef = lvlDefaults[level] || lvlDefaults[0] || {};
 
     const algnAttr = getAttr(pPr, "algn");
     const align: "left" | "center" | "right" | "justify" =
@@ -812,20 +889,26 @@ function parseParagraphs(
         ? "left"
         : lvlDef.align || defaults.align;
 
-    // Bullet detection
+    // Bullet detection (respecting pPr -> inherited layout/master level style)
     let bullet: string | undefined;
-    if (pPr) {
-      const buNone = getFirstDirectChild(pPr, "buNone");
-      if (!buNone) {
-        const buChar = getFirstDirectChild(pPr, "buChar");
-        const buAutoNum = getFirstDirectChild(pPr, "buAutoNum");
-        if (buChar) {
-          bullet = getAttr(buChar, "char") || "•";
-        } else if (buAutoNum) {
-          bullet = `${autoNumCounter++}.`;
-        } else if (level > 0) {
-          bullet = "•";
-        }
+    const pBuNone = pPr ? Boolean(getFirstDirectChild(pPr, "buNone")) : false;
+    if (!pBuNone) {
+      const buFontEl = pPr ? getFirstDirectChild(pPr, "buFont") : undefined;
+      const buFont = getAttr(buFontEl, "typeface");
+      const buCharEl = pPr ? getFirstDirectChild(pPr, "buChar") : undefined;
+      const buAutoNumEl = pPr ? getFirstDirectChild(pPr, "buAutoNum") : undefined;
+
+      if (buCharEl) {
+        const rawChar = getAttr(buCharEl, "char");
+        bullet = rawChar ? mapLegacySymbolCode(rawChar, buFont) : "•";
+      } else if (buAutoNumEl || lvlDef.buAutoNum) {
+        const startAt = parseInt(getAttr(buAutoNumEl, "startAt") || "0", 10);
+        if (startAt > 0 && autoNumCounter === 1) autoNumCounter = startAt;
+        bullet = `${autoNumCounter++}.`;
+      } else if (!lvlDef.buNone && lvlDef.bullet) {
+        bullet = lvlDef.bullet;
+      } else if (!lvlDef.buNone && level > 0) {
+        bullet = "•";
       }
     }
 
@@ -833,22 +916,28 @@ function parseParagraphs(
     let spaceBeforePt = 0;
     let spaceAfterPt = 4;
     let lineSpacingMult = 1.2;
+    let lineSpacingPt: number | undefined;
     if (pPr) {
       const spcBef = getFirstDirectChild(pPr, "spcBef");
       const spcBefPts = spcBef ? getTags(spcBef, "spcPts")[0] : undefined;
-      if (spcBefPts) spaceBeforePt = (parseInt(getAttr(spcBefPts, "val"), 10) || 0) / 100;
+      if (spcBefPts) spaceBeforePt = ((parseInt(getAttr(spcBefPts, "val"), 10) || 0) / 100) * fontScale;
 
       const spcAft = getFirstDirectChild(pPr, "spcAft");
       const spcAftPts = spcAft ? getTags(spcAft, "spcPts")[0] : undefined;
-      if (spcAftPts) spaceAfterPt = (parseInt(getAttr(spcAftPts, "val"), 10) || 0) / 100;
+      if (spcAftPts) spaceAfterPt = ((parseInt(getAttr(spcAftPts, "val"), 10) || 0) / 100) * fontScale;
 
       const lnSpc = getFirstDirectChild(pPr, "lnSpc");
       const spcPct = lnSpc ? getTags(lnSpc, "spcPct")[0] : undefined;
+      const spcPts = lnSpc ? getTags(lnSpc, "spcPts")[0] : undefined;
       if (spcPct) {
         const pct = parseInt(getAttr(spcPct, "val"), 10);
         if (!Number.isNaN(pct) && pct > 50000) lineSpacingMult = pct / 100000;
+      } else if (spcPts) {
+        const pts = parseInt(getAttr(spcPts, "val"), 10);
+        if (!Number.isNaN(pts) && pts > 0) lineSpacingPt = (pts / 100) * fontScale;
       }
     }
+    lineSpacingMult = Math.max(0.85, lineSpacingMult * lnSpcScale);
 
     const pDefRPr = pPr ? getFirstDirectChild(pPr, "defRPr") : undefined;
     const pDefSz = pDefRPr ? parseInt(getAttr(pDefRPr, "sz"), 10) : NaN;
@@ -861,16 +950,24 @@ function parseParagraphs(
       const ln = getLocalName(child);
       if (ln === "r" || ln === "fld") {
         const tEl = getFirstDirectChild(child, "t") || getTags(child, "t")[0];
-        const rawText = (tEl?.textContent || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+        const rPr = getFirstDirectChild(child, "rPr");
+        const latin = rPr ? getFirstDirectChild(rPr, "latin") : undefined;
+        const symFontEl = rPr ? getFirstDirectChild(rPr, "sym") : undefined;
+        const rawTypeface = getAttr(latin, "typeface") || getAttr(symFontEl, "typeface");
+
+        const rawText = replacePuaSymbols(
+          (tEl?.textContent || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ""),
+          rawTypeface
+        );
         if (!rawText) continue;
 
-        const rPr = getFirstDirectChild(child, "rPr");
         const szRaw = rPr ? parseInt(getAttr(rPr, "sz"), 10) : NaN;
-        const fontSizePt = !Number.isNaN(szRaw)
+        const unscaledSizePt = !Number.isNaN(szRaw)
           ? szRaw / 100
           : !Number.isNaN(pDefSz)
           ? pDefSz / 100
           : lvlDef.fontSizePt || defaults.fontSizePt;
+        const fontSizePt = Math.round(unscaledSizePt * fontScale * 100) / 100;
 
         const bAttr = getAttr(rPr, "b");
         const bold = bAttr !== "" ? bAttr === "1" || bAttr === "true" : lvlDef.bold ?? defaults.bold;
@@ -880,9 +977,11 @@ function parseParagraphs(
         const underline = Boolean(uAttr && uAttr !== "none");
         const strikeAttr = getAttr(rPr, "strike");
         const strike = Boolean(strikeAttr && strikeAttr !== "noStrike");
+        const baselineRaw = rPr ? parseInt(getAttr(rPr, "baseline") || "0", 10) : 0;
+        const script: "super" | "sub" | undefined =
+          baselineRaw > 5000 ? "super" : baselineRaw < -5000 ? "sub" : undefined;
 
-        const latin = rPr ? getFirstDirectChild(rPr, "latin") : undefined;
-        const fontFamily = mapFontFamily(getAttr(latin, "typeface"), theme);
+        const fontFamily = mapFontFamily(rawTypeface, theme);
 
         const rColor =
           (rPr ? resolveColorNode(getFirstDirectChild(rPr, "solidFill"), theme, clrMap) : undefined) ||
@@ -898,13 +997,31 @@ function parseParagraphs(
           italic,
           underline,
           strike,
+          script,
           color: rColor,
         });
+      } else if (ln === "sym") {
+        const symFont = getAttr(child, "typeface");
+        const symChar = getAttr(child, "char");
+        const mapped = mapLegacySymbolCode(symChar, symFont);
+        if (mapped) {
+          const prevRun = runs[runs.length - 1];
+          runs.push({
+            text: mapped,
+            fontFamily: prevRun?.fontFamily || theme.minorFont,
+            fontSizePt: prevRun?.fontSizePt || Math.round((lvlDef.fontSizePt || defaults.fontSizePt) * fontScale * 100) / 100,
+            bold: prevRun?.bold ?? (lvlDef.bold ?? defaults.bold),
+            italic: false,
+            underline: false,
+            strike: false,
+            color: prevRun?.color || pDefColor || lvlDef.color || defaults.color,
+          });
+        }
       } else if (ln === "br") {
         runs.push({
           text: "\n",
           fontFamily: theme.minorFont,
-          fontSizePt: defaults.fontSizePt,
+          fontSizePt: Math.round((lvlDef.fontSizePt || defaults.fontSizePt) * fontScale * 100) / 100,
           bold: false,
           italic: false,
           underline: false,
@@ -922,6 +1039,7 @@ function parseParagraphs(
         spaceBeforePt,
         spaceAfterPt,
         lineSpacingMult,
+        lineSpacingPt,
         runs,
       });
     }
@@ -958,6 +1076,7 @@ async function parseSpTreeElements(
   theme: ThemeData,
   clrMap: Record<string, string>,
   placeholders: Record<string, PlaceholderDefaults>,
+  txStyles: MasterTxStyles,
   slideWidthEmu: number,
   slideHeightEmu: number,
   skipPlaceholders: boolean,
@@ -1089,14 +1208,33 @@ async function parseSpTreeElements(
       const rIns = parseInt(getAttr(bodyPr, "rIns") || "91440", 10) / EMU_PER_PT;
       const bIns = parseInt(getAttr(bodyPr, "bIns") || "45720", 10) / EMU_PER_PT;
 
+      const normAutofit = bodyPr ? getFirstDirectChild(bodyPr, "normAutofit") : undefined;
+      const fontScaleRaw = normAutofit ? parseInt(getAttr(normAutofit, "fontScale") || "100000", 10) : 100000;
+      const fontScale = !Number.isNaN(fontScaleRaw) && fontScaleRaw > 10000 ? fontScaleRaw / 100000 : 1;
+      const lnRedRaw = normAutofit ? parseInt(getAttr(normAutofit, "lnSpcReduction") || "0", 10) : 0;
+      const lnSpcReduction = !Number.isNaN(lnRedRaw) && lnRedRaw > 0 ? Math.min(0.4, lnRedRaw / 100000) : 0;
+
       const isTitle = phType === "title" || phType === "ctrTitle";
       const isSubTitle = phType === "subTitle";
+      const isBodyPh = Boolean(ph && !isTitle);
+      const baseMasterLevels = isTitle
+        ? txStyles.titleLevels
+        : isBodyPh
+        ? txStyles.bodyLevels
+        : txStyles.otherLevels;
+      const inheritedLevels = mergeLevelMaps(baseMasterLevels, phDef?.levels);
 
       const paragraphs = parseParagraphs(txBody, theme, clrMap, {
-        fontSizePt: phDef?.defaultFontSizePt || (isTitle ? 32 : isSubTitle ? 20 : 16),
-        bold: phDef?.defaultBold ?? isTitle,
-        color: shapeFontColor,
-        align: phDef?.defaultAlign || (phType === "ctrTitle" ? "center" : "left"),
+        fontSizePt:
+          inheritedLevels[0]?.fontSizePt ||
+          phDef?.defaultFontSizePt ||
+          (isTitle ? 40 : isSubTitle ? 22 : isBodyPh ? 24 : 18),
+        bold: inheritedLevels[0]?.bold ?? phDef?.defaultBold ?? isTitle,
+        color: inheritedLevels[0]?.color || shapeFontColor,
+        align: inheritedLevels[0]?.align || phDef?.defaultAlign || (phType === "ctrTitle" ? "center" : "left"),
+        inheritedLevels,
+        fontScale,
+        lnSpcReduction,
       });
 
       if (fill.type === "none" && !stroke && paragraphs.length === 0) continue;
@@ -1138,12 +1276,25 @@ async function parseSpTreeElements(
       const img = await loadImageFromZip(zip, rel.target);
       if (!img) continue;
 
+      const srcRectEl = getTags(node, "srcRect")[0];
+      let crop: { l: number; t: number; r: number; b: number } | undefined;
+      if (srcRectEl) {
+        const l = (parseInt(getAttr(srcRectEl, "l") || "0", 10) || 0) / 100000;
+        const t = (parseInt(srcRectEl ? getAttr(srcRectEl, "t") || "0" : "0", 10) || 0) / 100000;
+        const r = (parseInt(getAttr(srcRectEl, "r") || "0", 10) || 0) / 100000;
+        const b = (parseInt(getAttr(srcRectEl, "b") || "0", 10) || 0) / 100000;
+        if (l > 0 || t > 0 || r > 0 || b > 0) {
+          crop = { l, t, r, b };
+        }
+      }
+
       elements.push({
         kind: "image",
         xfrm,
         dataUrl: img.dataUrl,
         mimeType: img.mimeType,
         pdfFormat: img.pdfFormat,
+        crop,
         stroke: resolveStroke(spPr, theme, clrMap),
       });
     }
@@ -1245,6 +1396,7 @@ async function parseSpTreeElements(
         theme,
         clrMap,
         placeholders,
+        txStyles,
         slideWidthEmu,
         slideHeightEmu,
         skipPlaceholders,
@@ -1282,9 +1434,11 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
     }
   }
 
-  const widthMm = Math.max(100, Math.min(600, Math.round(widthEmu / EMU_PER_MM)));
-  const heightMm = Math.max(100, Math.min(600, Math.round(heightEmu / EMU_PER_MM)));
-  const orientation: "landscape" | "portrait" = widthMm >= heightMm ? "landscape" : "portrait";
+  const widthPt = Math.max(144, Math.min(2000, Math.round((widthEmu / EMU_PER_PT) * 100) / 100));
+  const heightPt = Math.max(144, Math.min(2000, Math.round((heightEmu / EMU_PER_PT) * 100) / 100));
+  const widthMm = Math.max(50, Math.min(700, Math.round((widthEmu / EMU_PER_MM) * 100) / 100));
+  const heightMm = Math.max(50, Math.min(700, Math.round((heightEmu / EMU_PER_MM) * 100) / 100));
+  const orientation: "landscape" | "portrait" = widthPt >= heightPt ? "landscape" : "portrait";
 
   // 2. Discover slides in numeric order
   const slideRegex = /^ppt\/slides\/slide(\d+)\.xml$/i;
@@ -1304,6 +1458,7 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
       clrMap: Record<string, string>;
       background?: VisualFill;
       placeholders: Record<string, PlaceholderDefaults>;
+      txStyles: MasterTxStyles;
       decorativeElements: VisualElement[];
     }
   > = {};
@@ -1331,6 +1486,7 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
     const clrMap: Record<string, string> = { ...DEFAULT_COLOR_MAP };
     let background: VisualFill | undefined;
     let placeholders: Record<string, PlaceholderDefaults> = {};
+    let txStyles: MasterTxStyles = { titleLevels: {}, bodyLevels: {}, otherLevels: {} };
     let decorativeElements: VisualElement[] = [];
 
     const mFile = zip.file(masterPath);
@@ -1344,6 +1500,7 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
         }
       }
       background = await parseBackground(mDoc, mRels, zip, theme, clrMap);
+      txStyles = parseMasterTxStyles(mDoc, theme, clrMap);
       placeholders = collectPlaceholders(mDoc, theme, clrMap);
       const spTree = getTags(mDoc, "spTree")[0];
       decorativeElements = await parseSpTreeElements(
@@ -1353,13 +1510,14 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
         theme,
         clrMap,
         placeholders,
+        txStyles,
         widthEmu,
         heightEmu,
         true
       );
     }
 
-    masterCache[masterPath] = { theme, clrMap, background, placeholders, decorativeElements };
+    masterCache[masterPath] = { theme, clrMap, background, placeholders, txStyles, decorativeElements };
     return masterCache[masterPath];
   };
 
@@ -1373,7 +1531,7 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
     const master = await getMaster(masterPath);
 
     let background: VisualFill | undefined;
-    let placeholders: Record<string, PlaceholderDefaults> = { ...master.placeholders };
+    const placeholders: Record<string, PlaceholderDefaults> = { ...master.placeholders };
     let decorativeElements: VisualElement[] = [];
 
     const lFile = zip.file(layoutPath);
@@ -1381,7 +1539,18 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
       const lDoc = domParser.parseFromString(await lFile.async("text"), "text/xml");
       background = await parseBackground(lDoc, lRels, zip, master.theme, master.clrMap);
       const layoutPhs = collectPlaceholders(lDoc, master.theme, master.clrMap);
-      placeholders = { ...master.placeholders, ...layoutPhs };
+      for (const [k, lPh] of Object.entries(layoutPhs)) {
+        const mPh = placeholders[k];
+        placeholders[k] = {
+          xfrm: lPh.xfrm || mPh?.xfrm,
+          anchor: lPh.anchor || mPh?.anchor,
+          defaultFontSizePt: lPh.defaultFontSizePt ?? mPh?.defaultFontSizePt,
+          defaultBold: lPh.defaultBold ?? mPh?.defaultBold,
+          defaultColor: lPh.defaultColor || mPh?.defaultColor,
+          defaultAlign: lPh.defaultAlign || mPh?.defaultAlign,
+          levels: mergeLevelMaps(mPh?.levels, lPh.levels),
+        };
+      }
       const spTree = getTags(lDoc, "spTree")[0];
       decorativeElements = await parseSpTreeElements(
         spTree,
@@ -1390,6 +1559,7 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
         master.theme,
         master.clrMap,
         placeholders,
+        master.txStyles,
         widthEmu,
         heightEmu,
         true
@@ -1437,6 +1607,7 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
       master.theme,
       master.clrMap,
       placeholders,
+      master.txStyles,
       widthEmu,
       heightEmu,
       false
@@ -1452,6 +1623,8 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
       slideNumber: i + 1,
       widthEmu,
       heightEmu,
+      widthPt,
+      heightPt,
       widthMm,
       heightMm,
       orientation,
@@ -1463,6 +1636,8 @@ export async function parsePptxVisual(file: File): Promise<VisualPresentation> {
   return {
     widthEmu,
     heightEmu,
+    widthPt,
+    heightPt,
     widthMm,
     heightMm,
     orientation,
@@ -1612,9 +1787,11 @@ interface WrappedSegment {
   text: string;
   font: string;
   fontSizePx: number;
+  baseFontSizePx: number;
   color: string;
   underline: boolean;
   strike: boolean;
+  script?: "super" | "sub";
   width: number;
 }
 
@@ -1650,20 +1827,23 @@ function drawStyledParagraphs(
       text: string;
       font: string;
       fontSizePx: number;
+      baseFontSizePx: number;
       color: string;
       underline: boolean;
       strike: boolean;
+      script?: "super" | "sub";
       isBreak?: boolean;
     }> = [];
 
     if (para.bullet && para.runs.length > 0) {
       const firstRun = para.runs[0];
       const fPx = Math.max(8, firstRun.fontSizePt * ptToPx);
-      const font = `${firstRun.italic ? "italic " : ""}${firstRun.bold ? "700 " : "400 "}${fPx}px "${firstRun.fontFamily}", Arial, sans-serif`;
+      const font = `${firstRun.italic ? "italic " : ""}${firstRun.bold ? "700 " : "400 "}${fPx}px "${firstRun.fontFamily}", system-ui, "Segoe UI", Arial, sans-serif`;
       tokens.push({
         text: `${para.bullet} `,
         font,
         fontSizePx: fPx,
+        baseFontSizePx: fPx,
         color: firstRun.color.css,
         underline: false,
         strike: false,
@@ -1672,10 +1852,12 @@ function drawStyledParagraphs(
 
     for (const run of para.runs) {
       if (run.text === "\n") {
+        const basePx = Math.max(8, run.fontSizePt * ptToPx);
         tokens.push({
           text: "",
           font: "",
-          fontSizePx: Math.max(8, run.fontSizePt * ptToPx),
+          fontSizePx: basePx,
+          baseFontSizePx: basePx,
           color: run.color.css,
           underline: false,
           strike: false,
@@ -1683,8 +1865,9 @@ function drawStyledParagraphs(
         });
         continue;
       }
-      const fPx = Math.max(8, run.fontSizePt * ptToPx);
-      const font = `${run.italic ? "italic " : ""}${run.bold ? "700 " : "400 "}${fPx}px "${run.fontFamily}", Arial, sans-serif`;
+      const basePx = Math.max(8, run.fontSizePt * ptToPx);
+      const fPx = run.script ? Math.max(6, basePx * 0.65) : basePx;
+      const font = `${run.italic ? "italic " : ""}${run.bold ? "700 " : "400 "}${fPx}px "${run.fontFamily}", system-ui, "Segoe UI", Arial, sans-serif`;
       const parts = run.text.split(/(\s+)/);
       for (const part of parts) {
         if (!part) continue;
@@ -1692,9 +1875,11 @@ function drawStyledParagraphs(
           text: part,
           font,
           fontSizePx: fPx,
+          baseFontSizePx: basePx,
           color: run.color.css,
           underline: run.underline,
           strike: run.strike,
+          script: run.script,
         });
       }
     }
@@ -1705,10 +1890,13 @@ function drawStyledParagraphs(
 
     const flushLine = (extraAfterPx = 0) => {
       if (curSegs.length === 0) return;
+      const lineH = para.lineSpacingPt
+        ? para.lineSpacingPt * ptToPx
+        : curMaxFont * para.lineSpacingMult;
       lines.push({
         segments: curSegs,
         width: curW,
-        height: curMaxFont * para.lineSpacingMult + extraAfterPx,
+        height: lineH + extraAfterPx,
         maxFontSizePx: curMaxFont,
         align: para.align,
         indentPx,
@@ -1733,13 +1921,15 @@ function drawStyledParagraphs(
         text: tok.text,
         font: tok.font,
         fontSizePx: tok.fontSizePx,
+        baseFontSizePx: tok.baseFontSizePx,
         color: tok.color,
         underline: tok.underline,
         strike: tok.strike,
+        script: tok.script,
         width: w,
       });
       curW += w;
-      if (tok.fontSizePx > curMaxFont) curMaxFont = tok.fontSizePx;
+      if (tok.baseFontSizePx > curMaxFont) curMaxFont = tok.baseFontSizePx;
     }
 
     flushLine(para.spaceAfterPt * ptToPx);
@@ -1767,7 +1957,9 @@ function drawStyledParagraphs(
     for (const seg of line.segments) {
       ctx.font = seg.font;
       ctx.fillStyle = seg.color;
-      const yOffset = (line.maxFontSizePx - seg.fontSizePx) * 0.8;
+      let yOffset = (line.maxFontSizePx - seg.baseFontSizePx) * 0.8;
+      if (seg.script === "super") yOffset -= seg.baseFontSizePx * 0.12;
+      else if (seg.script === "sub") yOffset += seg.baseFontSizePx * 0.38;
       ctx.fillText(seg.text, x, y + yOffset);
       if (seg.underline) {
         ctx.strokeStyle = seg.color;
@@ -1869,7 +2061,17 @@ export async function renderVisualSlideToCanvasDataUrl(
     } else if (el.kind === "image") {
       const img = await loadHtmlImage(el.dataUrl);
       if (img) {
-        ctx.drawImage(img, x, y, w, h);
+        const iw = img.naturalWidth || img.width || 1;
+        const ih = img.naturalHeight || img.height || 1;
+        if (el.crop) {
+          const sx = Math.max(0, Math.min(iw - 1, el.crop.l * iw));
+          const sy = Math.max(0, Math.min(ih - 1, el.crop.t * ih));
+          const sw = Math.max(1, iw * (1 - el.crop.l - el.crop.r));
+          const sh = Math.max(1, ih * (1 - el.crop.t - el.crop.b));
+          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        } else {
+          ctx.drawImage(img, x, y, w, h);
+        }
       }
       if (el.stroke) {
         ctx.strokeStyle = el.stroke.color.css;
@@ -1929,30 +2131,30 @@ export async function renderVisualSlideToCanvasDataUrl(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
-  const { widthMm, heightMm, widthEmu, heightEmu } = slide;
-  const emuToMmX = widthMm / widthEmu;
-  const emuToMmY = heightMm / heightEmu;
+  const { widthPt, heightPt, widthEmu, heightEmu } = slide;
+  const emuToPtX = widthPt / widthEmu;
+  const emuToPtY = heightPt / heightEmu;
 
   // 1. Background
   if (slide.background.type === "solid") {
     const c = slide.background.color;
     pdf.setFillColor(c.r, c.g, c.b);
-    pdf.rect(0, 0, widthMm, heightMm, "F");
+    pdf.rect(0, 0, widthPt, heightPt, "F");
   } else if (slide.background.type === "gradient" && slide.background.stops.length > 0) {
     const c = slide.background.stops[0].color;
     pdf.setFillColor(c.r, c.g, c.b);
-    pdf.rect(0, 0, widthMm, heightMm, "F");
+    pdf.rect(0, 0, widthPt, heightPt, "F");
   } else {
     pdf.setFillColor(255, 255, 255);
-    pdf.rect(0, 0, widthMm, heightMm, "F");
+    pdf.rect(0, 0, widthPt, heightPt, "F");
   }
 
   // 2. Elements in z-order
   for (const el of slide.elements) {
-    const x = el.xfrm.xEmu * emuToMmX;
-    const y = el.xfrm.yEmu * emuToMmY;
-    const w = el.xfrm.wEmu * emuToMmX;
-    const h = el.xfrm.hEmu * emuToMmY;
+    const x = el.xfrm.xEmu * emuToPtX;
+    const y = el.xfrm.yEmu * emuToPtY;
+    const w = el.xfrm.wEmu * emuToPtX;
+    const h = el.xfrm.hEmu * emuToPtY;
 
     if (el.kind === "shape") {
       let hasFill = false;
@@ -1966,12 +2168,12 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
       }
       if (el.stroke) {
         pdf.setDrawColor(el.stroke.color.r, el.stroke.color.g, el.stroke.color.b);
-        pdf.setLineWidth(Math.max(0.2, el.stroke.widthPt * 0.3528));
+        pdf.setLineWidth(Math.max(0.5, el.stroke.widthPt));
       }
       const mode = hasFill && el.stroke ? "FD" : hasFill ? "F" : el.stroke ? "D" : "";
       if (mode) {
         if (el.geom === "ellipse") {
-          pdf.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), mode);
+          pdf.ellipse(x + w / 2, y + h / 2, Math.max(1, w / 2), Math.max(1, h / 2), mode);
         } else if (el.geom === "roundRect") {
           const r = Math.min(w, h) * (el.roundRadiusRatio ?? 0.12);
           pdf.roundedRect(x, y, w, h, r, r, mode);
@@ -1981,13 +2183,15 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
       }
 
       if (el.paragraphs.length > 0) {
-        let curY = y + Math.max(2, el.insetsPt.top * 0.3528);
-        const padL = Math.max(1.5, el.insetsPt.left * 0.3528);
-        const padR = Math.max(1.5, el.insetsPt.right * 0.3528);
-        const maxW = Math.max(10, w - padL - padR);
+        let curY = y + Math.max(4, el.insetsPt.top);
+        const padL = Math.max(4, el.insetsPt.left);
+        const padR = Math.max(4, el.insetsPt.right);
+        const maxW = Math.max(24, w - padL - padR);
 
         for (const para of el.paragraphs) {
-          const fullText = (para.bullet ? `${para.bullet} ` : "") + para.runs.map((r) => r.text).join("");
+          const fullText = normalizeForJsPdfWinAnsi(
+            (para.bullet ? `${para.bullet} ` : "") + para.runs.map((r) => r.text).join("")
+          );
           const cleaned = fullText.trim();
           if (!cleaned) continue;
           const firstRun = para.runs[0];
@@ -2000,11 +2204,11 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
               ? "italic"
               : "normal";
           pdf.setFont("helvetica", fontStyle);
-          pdf.setFontSize(Math.max(7, Math.min(48, firstRun.fontSizePt * 0.85)));
+          pdf.setFontSize(Math.max(7, Math.min(72, firstRun.fontSizePt)));
           pdf.setTextColor(firstRun.color.r, firstRun.color.g, firstRun.color.b);
 
           const lines = pdf.splitTextToSize(cleaned, maxW);
-          const lineH = firstRun.fontSizePt * 0.3528 * para.lineSpacingMult;
+          const lineH = para.lineSpacingPt || firstRun.fontSizePt * para.lineSpacingMult;
           const textX =
             para.align === "center"
               ? x + w / 2
@@ -2014,8 +2218,8 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
           const alignOpt =
             para.align === "center" ? "center" : para.align === "right" ? "right" : "left";
 
-          pdf.text(lines, textX, curY + lineH * 0.8, { align: alignOpt });
-          curY += lines.length * lineH + para.spaceAfterPt * 0.3528;
+          pdf.text(lines, textX, curY + firstRun.fontSizePt * 0.85, { align: alignOpt });
+          curY += lines.length * lineH + para.spaceAfterPt;
           if (curY > y + h) break;
         }
       }
@@ -2027,31 +2231,34 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
       }
     } else if (el.kind === "table") {
       const totalColEmu = el.colWidthsEmu.reduce((a, b) => a + b, 0) || el.xfrm.wEmu;
-      const colWidthsMm = el.colWidthsEmu.map((cw) => (cw / totalColEmu) * w);
+      const colWidthsPt = el.colWidthsEmu.map((cw) => (cw / totalColEmu) * w);
       const totalRowEmu = el.rows.reduce((a, r) => a + r.heightEmu, 0) || el.xfrm.hEmu;
       let rowY = y;
       for (const row of el.rows) {
-        const rowH = Math.max(6, (row.heightEmu / totalRowEmu) * h);
+        const rowH = Math.max(16, (row.heightEmu / totalRowEmu) * h);
         let colX = x;
         for (let c = 0; c < row.cells.length; c++) {
           const cell = row.cells[c];
-          const cw = colWidthsMm[c] || w / Math.max(1, row.cells.length);
+          const cw = colWidthsPt[c] || w / Math.max(1, row.cells.length);
           if (cell.fill.type === "solid") {
             pdf.setFillColor(cell.fill.color.r, cell.fill.color.g, cell.fill.color.b);
             pdf.rect(colX, rowY, cw, rowH, "F");
           }
           pdf.setDrawColor(148, 163, 184);
-          pdf.setLineWidth(0.2);
+          pdf.setLineWidth(0.5);
           pdf.rect(colX, rowY, cw, rowH, "D");
 
-          const text = cell.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(" ").trim();
+          const text = normalizeForJsPdfWinAnsi(
+            cell.paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(" ")
+          ).trim();
           if (text) {
             const firstRun = cell.paragraphs[0]?.runs[0];
+            const sz = firstRun?.fontSizePt || 11;
             pdf.setFont("helvetica", firstRun?.bold ? "bold" : "normal");
-            pdf.setFontSize(Math.max(7, (firstRun?.fontSizePt || 11) * 0.8));
+            pdf.setFontSize(Math.max(7, sz));
             if (firstRun) pdf.setTextColor(firstRun.color.r, firstRun.color.g, firstRun.color.b);
-            const lines = pdf.splitTextToSize(text, Math.max(6, cw - 3));
-            pdf.text(lines, colX + 1.5, rowY + 4.5);
+            const lines = pdf.splitTextToSize(text, Math.max(18, cw - 8));
+            pdf.text(lines, colX + 4, rowY + sz + 2);
           }
           colX += cw;
         }

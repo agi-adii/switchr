@@ -1,7 +1,9 @@
 import jsPDF from "jspdf";
+import { renderStyledDocumentToPdf } from "./unicode-pdf-renderer";
 
 export interface ImagesToPdfOptions {
   orientation?: "portrait" | "landscape" | "auto";
+  pageSize?: "original" | "a4";
   margin?: number;
   quality?: number;
 }
@@ -55,37 +57,66 @@ export async function imagesToPdf(
           const natW = img.naturalWidth || 1200;
           const natH = img.naturalHeight || 900;
 
-          let pageOrientation = options.orientation;
-          if (!pageOrientation || pageOrientation === "auto") {
-            pageOrientation = natW > natH ? "landscape" : "portrait";
-          }
+          const useOriginalPageSize =
+            options.pageSize === "original" &&
+            (!options.orientation || options.orientation === "auto");
 
-          if (!pdf) {
-            pdf = new jsPDF({
-              orientation: pageOrientation,
-              unit: "mm",
-              format: "a4",
-            });
+          let x = 0;
+          let y = 0;
+          let renderWidth = 0;
+          let renderHeight = 0;
+
+          if (useOriginalPageSize) {
+            // Exact 1:1 image dimensions in PDF points (96 CSS px = 72 pt => 0.75 pt/px)
+            const widthPt = Math.max(72, Math.round(natW * 0.75 * 100) / 100);
+            const heightPt = Math.max(72, Math.round(natH * 0.75 * 100) / 100);
+            const pageOrientation = widthPt >= heightPt ? "landscape" : "portrait";
+
+            if (!pdf) {
+              pdf = new jsPDF({
+                orientation: pageOrientation,
+                unit: "pt",
+                format: [widthPt, heightPt],
+              });
+            } else {
+              pdf.addPage([widthPt, heightPt], pageOrientation);
+            }
+
+            renderWidth = widthPt;
+            renderHeight = heightPt;
           } else {
-            pdf.addPage("a4", pageOrientation);
+            let pageOrientation = options.orientation;
+            if (!pageOrientation || pageOrientation === "auto") {
+              pageOrientation = natW > natH ? "landscape" : "portrait";
+            }
+
+            if (!pdf) {
+              pdf = new jsPDF({
+                orientation: pageOrientation,
+                unit: "mm",
+                format: "a4",
+              });
+            } else {
+              pdf.addPage("a4", pageOrientation);
+            }
+
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            const availWidth = pageWidth - margin * 2;
+            const availHeight = pageHeight - margin * 2;
+
+            const imgRatio = natW / natH;
+            renderWidth = availWidth;
+            renderHeight = availWidth / imgRatio;
+
+            if (renderHeight > availHeight) {
+              renderHeight = availHeight;
+              renderWidth = availHeight * imgRatio;
+            }
+
+            x = margin + (availWidth - renderWidth) / 2;
+            y = margin + (availHeight - renderHeight) / 2;
           }
-
-          const pageWidth = pdf.internal.pageSize.getWidth();
-          const pageHeight = pdf.internal.pageSize.getHeight();
-          const availWidth = pageWidth - margin * 2;
-          const availHeight = pageHeight - margin * 2;
-
-          const imgRatio = natW / natH;
-          let renderWidth = availWidth;
-          let renderHeight = availWidth / imgRatio;
-
-          if (renderHeight > availHeight) {
-            renderHeight = availHeight;
-            renderWidth = availHeight * imgRatio;
-          }
-
-          const x = margin + (availWidth - renderWidth) / 2;
-          const y = margin + (availHeight - renderHeight) / 2;
 
           // Rasterize onto a clean white-backed high-DPI canvas so SVG, transparent PNG/WebP, AVIF, BMP, and GIF never render black backgrounds
           const isVectorSvg = rawExt === "svg" || file.type === "image/svg+xml";
@@ -157,36 +188,32 @@ export async function heicToPdf(
 }
 
 export async function textToPdf(text: string, title = "Document"): Promise<Blob> {
-  const pdf = new jsPDF({
-    unit: "mm",
-    format: "a4",
+  const paragraphs = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  return renderStyledDocumentToPdf({
+    pageWidthPt: 595.28,
+    pageHeightPt: 841.89,
+    marginsPt: { top: 48, right: 48, bottom: 48, left: 48 },
+    defaultFontFamily: "Inter",
+    defaultFontSizePt: 10.5,
+    blocks: [
+      ...(title
+        ? [
+            {
+              kind: "paragraph" as const,
+              spaceAfterPt: 10,
+              borderBottomHex: "#E2E8F0",
+              runs: [{ text: title, fontSizePt: 16, bold: true, colorHex: "#0F172A" }],
+            },
+          ]
+        : []),
+      ...paragraphs.map((line) => ({
+        kind: "paragraph" as const,
+        spaceAfterPt: line.trim() ? 3 : 6,
+        lineSpacingMult: 1.35,
+        runs: [{ text: line || " ", fontSizePt: 10.5, colorHex: "#181A20" }],
+      })),
+    ],
   });
-
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const margin = 15;
-  const maxWidth = pageWidth - margin * 2;
-
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(16);
-  pdf.text(title, margin, 20);
-
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10);
-
-  const lines = pdf.splitTextToSize(text, maxWidth);
-  let y = 30;
-  const lineHeight = 5.5;
-
-  for (let i = 0; i < lines.length; i++) {
-    if (y > 280) {
-      pdf.addPage();
-      y = 20;
-    }
-    pdf.text(lines[i], margin, y);
-    y += lineHeight;
-  }
-
-  return pdf.output("blob");
 }
 
 export interface PdfToImageOptions {

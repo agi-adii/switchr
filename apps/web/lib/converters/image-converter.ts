@@ -61,6 +61,37 @@ export async function getImageMetadata(file: File): Promise<ImageMetadata> {
   });
 }
 
+function parseSvgIntrinsicDimensions(svgText: string): { width: number; height: number } | null {
+  const viewBoxMatch = svgText.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+  const widthMatch = svgText.match(/\bwidth\s*=\s*["']([0-9.]+)(px|pt)?["']/i);
+  const heightMatch = svgText.match(/\bheight\s*=\s*["']([0-9.]+)(px|pt)?["']/i);
+
+  let w = widthMatch ? parseFloat(widthMatch[1]) * (widthMatch[2]?.toLowerCase() === "pt" ? 1.3333 : 1) : 0;
+  let h = heightMatch ? parseFloat(heightMatch[1]) * (heightMatch[2]?.toLowerCase() === "pt" ? 1.3333 : 1) : 0;
+
+  if (viewBoxMatch) {
+    const parts = viewBoxMatch[1].trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+      if (!w || !h) {
+        w = parts[2];
+        h = parts[3];
+      }
+    }
+  }
+
+  if (w > 0 && h > 0) {
+    // Upscale tiny vector icon viewBoxes (e.g. 24x24) so rasterized PNG/JPG/WebP output is crisp
+    const maxEdge = Math.max(w, h);
+    if (maxEdge < 512) {
+      const scale = 1024 / maxEdge;
+      w = Math.round(w * scale);
+      h = Math.round(h * scale);
+    }
+    return { width: Math.round(w), height: Math.round(h) };
+  }
+  return null;
+}
+
 export async function convertImage(
   file: File,
   options: ImageConvertOptions,
@@ -68,9 +99,26 @@ export async function convertImage(
 ): Promise<{ blob: Blob; url: string; newSize: number; width: number; height: number }> {
   const ext = file.name.split(".").pop()?.toLowerCase() || "";
   const isHeic = ext === "heic" || ext === "heif" || file.type === "image/heic" || file.type === "image/heif";
+  const isSvg = ext === "svg" || file.type === "image/svg+xml";
 
+  let svgDims: { width: number; height: number } | null = null;
   let sourceBlob: Blob = file;
-  if (isHeic) {
+  if (isSvg) {
+    try {
+      const svgText = await file.text();
+      svgDims = parseSvgIntrinsicDimensions(svgText);
+      // Inject explicit width & height on root <svg> if missing so all browsers decode exact aspect ratio
+      if (svgDims && !/\bwidth\s*=/i.test(svgText.slice(0, 400))) {
+        const patched = svgText.replace(
+          /<svg\b/i,
+          `<svg width="${svgDims.width}" height="${svgDims.height}"`
+        );
+        sourceBlob = new Blob([patched], { type: "image/svg+xml;charset=utf-8" });
+      }
+    } catch {
+      // fall back to raw file
+    }
+  } else if (isHeic) {
     if (onProgress) onProgress(0.15);
     try {
       const heic2anyModule = await import("heic2any");
@@ -97,15 +145,22 @@ export async function convertImage(
       try {
         if (onProgress) onProgress(0.5);
 
-        let targetWidth = options.width || img.naturalWidth;
-        let targetHeight = options.height || img.naturalHeight;
+        const baseW = svgDims?.width || img.naturalWidth || 1024;
+        const baseH = svgDims?.height || img.naturalHeight || 1024;
+
+        let targetWidth = options.width || baseW;
+        let targetHeight = options.height || baseH;
 
         if (options.maintainAspectRatio && (options.width || options.height)) {
-          const ratio = img.naturalWidth / img.naturalHeight;
+          const ratio = baseW / baseH;
           if (options.width && !options.height) {
-            targetHeight = Math.round(options.width / ratio);
+            targetHeight = Math.max(1, Math.round(options.width / ratio));
           } else if (options.height && !options.width) {
-            targetWidth = Math.round(options.height * ratio);
+            targetWidth = Math.max(1, Math.round(options.height * ratio));
+          } else if (options.width && options.height) {
+            const fitScale = Math.min(options.width / baseW, options.height / baseH);
+            targetWidth = Math.max(1, Math.round(baseW * fitScale));
+            targetHeight = Math.max(1, Math.round(baseH * fitScale));
           }
         }
 
@@ -118,7 +173,10 @@ export async function convertImage(
           throw new Error("Unable to create 2D canvas context");
         }
 
-        // Fill white background for formats that don't support alpha channel (like JPG)
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+
+        // Fill white background for formats that don't support alpha channel (like JPG/BMP)
         const formatNormalized = options.toFormat.toLowerCase();
         if (formatNormalized === "jpg" || formatNormalized === "jpeg" || formatNormalized === "bmp") {
           ctx.fillStyle = "#FFFFFF";
@@ -132,6 +190,8 @@ export async function convertImage(
           mimeType = "image/jpeg";
         } else if (formatNormalized === "webp") {
           mimeType = "image/webp";
+        } else if (formatNormalized === "avif") {
+          mimeType = "image/avif";
         } else if (formatNormalized === "bmp") {
           mimeType = "image/bmp";
         }
@@ -142,7 +202,7 @@ export async function convertImage(
 
         if (formatNormalized === "ico") {
           Promise.all(
-            [16, 32, 48].map(
+            [16, 32, 48, 256].map(
               (sz) =>
                 new Promise<{ size: number; bytes: Uint8Array }>((resPng, rejPng) => {
                   const c = document.createElement("canvas");
@@ -155,7 +215,13 @@ export async function convertImage(
                   }
                   cctx.imageSmoothingEnabled = true;
                   cctx.imageSmoothingQuality = "high";
-                  cctx.drawImage(img, 0, 0, sz, sz);
+                  // Center-contain non-square images inside square ICO frame without stretching
+                  const fit = Math.min(sz / baseW, sz / baseH);
+                  const dw = Math.max(1, Math.round(baseW * fit));
+                  const dh = Math.max(1, Math.round(baseH * fit));
+                  const dx = Math.round((sz - dw) / 2);
+                  const dy = Math.round((sz - dh) / 2);
+                  cctx.drawImage(img, dx, dy, dw, dh);
                   c.toBlob((b) => {
                     if (!b) {
                       rejPng(new Error("Failed to encode ICO frame"));
@@ -182,8 +248,8 @@ export async function convertImage(
               let dataOffset = headerSize;
               frames.forEach((frame, idx) => {
                 const entryPos = 6 + idx * 16;
-                icoBytes[entryPos] = frame.size;     // width
-                icoBytes[entryPos + 1] = frame.size; // height
+                icoBytes[entryPos] = frame.size >= 256 ? 0 : frame.size;     // 0 means 256px per ICO spec
+                icoBytes[entryPos + 1] = frame.size >= 256 ? 0 : frame.size;
                 icoBytes[entryPos + 2] = 0;          // palette
                 icoBytes[entryPos + 3] = 0;          // reserved
                 view.setUint16(entryPos + 4, 1, true);  // color planes
@@ -201,8 +267,8 @@ export async function convertImage(
                 blob: icoBlob,
                 url: URL.createObjectURL(icoBlob),
                 newSize: icoBlob.size,
-                width: 48,
-                height: 48,
+                width: 256,
+                height: 256,
               });
             })
             .catch((icoErr) => {

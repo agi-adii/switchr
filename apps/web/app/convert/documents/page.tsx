@@ -13,6 +13,7 @@ import {
   presentationToText,
   presentationToHtml,
 } from "@/lib/converters/presentation-converter";
+import { extractCleanTextFromHtml, htmlToPdf } from "@/lib/converters/unicode-pdf-renderer";
 
 
 const DOCUMENT_HOW_TO_STEPS = [
@@ -199,11 +200,19 @@ export default function DocumentConverterPage() {
     // ── 3. Plain Text / HTML / Markdown Documents ──
     onProgress(0.3);
     const rawContent = await file.text();
-    const textContent =
-      ext === "html" || ext === "htm"
-        ? new DOMParser().parseFromString(rawContent, "text/html").body.textContent?.trim() ||
-          rawContent
-        : rawContent;
+    const isHtmlDoc = ext === "html" || ext === "htm";
+
+    if (isHtmlDoc && toFormat === "pdf") {
+      const pdfBlob = await htmlToPdf(rawContent, onProgress);
+      return {
+        url: URL.createObjectURL(pdfBlob),
+        newSize: pdfBlob.size,
+      };
+    }
+
+    const textContent = isHtmlDoc
+      ? extractCleanTextFromHtml(rawContent) || rawContent
+      : rawContent;
     onProgress(0.6);
 
     if (toFormat === "docx") {

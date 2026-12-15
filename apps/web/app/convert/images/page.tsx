@@ -58,7 +58,7 @@ export default function ImageConverterPage() {
     onProgress: (p: number) => void
   ) => {
     if (toFormat === "pdf") {
-      const pdfBlob = await imagesToPdf([file], {}, onProgress);
+      const pdfBlob = await imagesToPdf([file], { pageSize: "original" }, onProgress);
       return {
         url: URL.createObjectURL(pdfBlob),
         newSize: pdfBlob.size,

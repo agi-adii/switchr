@@ -2,7 +2,7 @@
 
 import { ToolJsonLd } from "@/components/seo/json-ld";
 import { ToolSeoContent } from "@/components/seo/tool-seo-content";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
@@ -60,14 +60,21 @@ function ArchiveTabSync({
   onSelectTab: (tab: "create" | "extract") => void;
 }) {
   const searchParams = useSearchParams();
+  const onSelectTabRef = useRef(onSelectTab);
+  useEffect(() => {
+    onSelectTabRef.current = onSelectTab;
+  });
+  const queryKey = searchParams.toString();
+
   useEffect(() => {
     const tab = searchParams.get("tab");
     if (tab === "extract") {
-      onSelectTab("extract");
+      onSelectTabRef.current("extract");
     } else if (tab === "create") {
-      onSelectTab("create");
+      onSelectTabRef.current("create");
     }
-  }, [searchParams, onSelectTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey]);
   return null;
 }
 

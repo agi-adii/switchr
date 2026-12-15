@@ -22,6 +22,7 @@ import {
   docxToText,
   docxToHtml,
 } from "@/lib/converters/presentation-converter";
+import { extractCleanTextFromHtml, htmlToPdf } from "@/lib/converters/unicode-pdf-renderer";
 import { jsonToCsv, csvToJson, jsonToXml, xmlToJson } from "@/lib/converters/data-converter";
 import { loadFfmpeg, convertFile } from "@/lib/ffmpeg";
 import { convertVideoToGif } from "@/lib/converters/video-gif-converter";
@@ -142,7 +143,11 @@ export function PseoConverterClient({ pair }: Props) {
     }
 
     if (pair.slug === "jpg-to-pdf" || toFormat.toLowerCase() === "pdf") {
-      const pdfBlob = await imagesToPdf(files, {}, onProgress);
+      const pdfBlob = await imagesToPdf(
+        files,
+        { pageSize: files.length === 1 ? "original" : "a4" },
+        onProgress
+      );
       return {
         url: URL.createObjectURL(pdfBlob),
         newSize: pdfBlob.size,
@@ -320,10 +325,17 @@ export function PseoConverterClient({ pair }: Props) {
     if (isHtml || ext === "txt") {
       onProgress(0.35);
       const rawContent = await file.text();
-      const plainText = isHtml
-        ? new DOMParser().parseFromString(rawContent, "text/html").body.textContent?.trim() ||
-          rawContent
-        : rawContent;
+
+      if (isHtml && targetFmt === "pdf") {
+        const pdfBlob = await htmlToPdf(rawContent, onProgress);
+        return {
+          url: URL.createObjectURL(pdfBlob),
+          newSize: pdfBlob.size,
+          downloadName: `${cleanBase}.pdf`,
+        };
+      }
+
+      const plainText = isHtml ? extractCleanTextFromHtml(rawContent) || rawContent : rawContent;
 
       if (targetFmt === "pdf") {
         const { textToPdf } = await import("@/lib/converters/pdf-tools");
@@ -611,7 +623,7 @@ export function PseoConverterClient({ pair }: Props) {
           downloadName: `${cleanBase}.pdf`,
         };
       }
-      const pdfBlob = await imagesToPdf([file], {}, onProgress);
+      const pdfBlob = await imagesToPdf([file], { pageSize: "original" }, onProgress);
       return {
         url: URL.createObjectURL(pdfBlob),
         newSize: pdfBlob.size,

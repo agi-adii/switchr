@@ -30,11 +30,15 @@ export async function createZip(
 }
 
 export async function extractZip(
-  zipFile: File,
+  zipFile: File | Blob | ArrayBuffer | Uint8Array,
   onProgress?: (percent: number) => void
 ): Promise<ZipEntry[]> {
   const zip = new JSZip();
-  const loadedZip = await zip.loadAsync(zipFile);
+  const zipInput =
+    typeof (zipFile as Blob).arrayBuffer === "function"
+      ? await (zipFile as Blob).arrayBuffer()
+      : zipFile;
+  const loadedZip = await zip.loadAsync(zipInput);
   const entries: ZipEntry[] = [];
   const fileNames = Object.keys(loadedZip.files);
 

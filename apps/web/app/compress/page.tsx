@@ -141,16 +141,36 @@ export default function CompressPage() {
           ext === "png" || ext === "bmp" || ext === "heic" || ext === "heif" || ext === "svg"
             ? "webp"
             : ext;
-        const res = await convertImage(file, {
+        let res = await convertImage(file, {
           toFormat: outFormat,
           quality: quality / 100,
         });
 
-        const downloadName = `compressed-${cleanBase}.${outFormat}`;
-        const saved = Math.max(0, Math.round(((file.size - res.newSize) / file.size) * 100));
+        // If re-encoding at the chosen slider value grew the file, step quality down once
+        if (res.newSize >= file.size && quality > 35) {
+          URL.revokeObjectURL(res.url);
+          res = await convertImage(file, {
+            toFormat: outFormat,
+            quality: Math.max(0.28, (quality - 18) / 100),
+          });
+        }
+
+        // Never output a file larger than the original when format is unchanged
+        let finalUrl = res.url;
+        let finalSize = res.newSize;
+        let finalExt = outFormat;
+        if (res.newSize >= file.size && outFormat === ext) {
+          URL.revokeObjectURL(res.url);
+          finalUrl = URL.createObjectURL(file);
+          finalSize = file.size;
+          finalExt = ext;
+        }
+
+        const downloadName = `compressed-${cleanBase}.${finalExt}`;
+        const saved = Math.max(0, Math.round(((file.size - finalSize) / file.size) * 100));
         setResult({
-          url: res.url,
-          newSize: res.newSize,
+          url: finalUrl,
+          newSize: finalSize,
           saved,
           downloadName,
         });
@@ -158,10 +178,10 @@ export default function CompressPage() {
         saveHistoryItem({
           fileName: downloadName,
           fromFormat: ext,
-          toFormat: outFormat,
+          toFormat: finalExt,
           originalSize: file.size,
-          convertedSize: res.newSize,
-          downloadUrl: res.url,
+          convertedSize: finalSize,
+          downloadUrl: finalUrl,
           category: "compress",
         });
 

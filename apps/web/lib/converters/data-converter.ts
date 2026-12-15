@@ -1,7 +1,7 @@
 export function jsonToCsv(jsonStr: string): string {
   let data: any;
   try {
-    data = JSON.parse(jsonStr);
+    data = JSON.parse(jsonStr.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("Invalid JSON format. Please provide valid JSON.");
   }
@@ -25,7 +25,7 @@ export function jsonToCsv(jsonStr: string): string {
   const escapeCsv = (val: any): string => {
     if (val === null || val === undefined) return "";
     const str = typeof val === "object" ? JSON.stringify(val) : String(val);
-    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+    if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
       return `"${str.replace(/"/g, '""')}"`;
     }
     return str;
@@ -46,53 +46,101 @@ export function jsonToCsv(jsonStr: string): string {
 }
 
 export function csvToJson(csvStr: string): any[] {
-  const lines = csvStr.trim().split(/\r?\n/);
-  if (lines.length < 1) return [];
+  const cleaned = csvStr.replace(/^\uFEFF/, "");
+  if (!cleaned.trim()) return [];
 
-  // Parse CSV line handling quotes
-  const parseLine = (text: string): string[] => {
-    const result: string[] = [];
-    let current = "";
-    let inQuotes = false;
+  // Full RFC-4180 state-machine tokenizer (handles multiline quoted fields, escaped "", and CRLF/LF)
+  const records: Array<Array<{ value: string; quoted: boolean }>> = [];
+  let currentRow: Array<{ value: string; quoted: boolean }> = [];
+  let currentField = "";
+  let inQuotes = false;
+  let fieldWasQuoted = false;
 
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      if (char === '"') {
-        if (inQuotes && text[i + 1] === '"') {
-          current += '"';
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleaned[i + 1] === '"') {
+          currentField += '"';
           i++;
         } else {
-          inQuotes = !inQuotes;
+          inQuotes = false;
         }
-      } else if (char === "," && !inQuotes) {
-        result.push(current.trim());
-        current = "";
       } else {
-        current += char;
+        currentField += ch;
+      }
+    } else {
+      if (ch === '"' && currentField.length === 0) {
+        inQuotes = true;
+        fieldWasQuoted = true;
+      } else if (ch === ",") {
+        currentRow.push({
+          value: fieldWasQuoted ? currentField : currentField.trim(),
+          quoted: fieldWasQuoted,
+        });
+        currentField = "";
+        fieldWasQuoted = false;
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && cleaned[i + 1] === "\n") i++;
+        currentRow.push({
+          value: fieldWasQuoted ? currentField : currentField.trim(),
+          quoted: fieldWasQuoted,
+        });
+        currentField = "";
+        fieldWasQuoted = false;
+        if (currentRow.some((cell) => cell.value !== "" || cell.quoted)) {
+          records.push(currentRow);
+        }
+        currentRow = [];
+      } else {
+        currentField += ch;
       }
     }
-    result.push(current.trim());
-    return result;
-  };
+  }
 
-  const headers = parseLine(lines[0]);
+  if (currentField.length > 0 || fieldWasQuoted || currentRow.length > 0) {
+    currentRow.push({
+      value: fieldWasQuoted ? currentField : currentField.trim(),
+      quoted: fieldWasQuoted,
+    });
+    if (currentRow.some((cell) => cell.value !== "" || cell.quoted)) {
+      records.push(currentRow);
+    }
+  }
+
+  if (records.length < 1) return [];
+
+  const headers = records[0].map((h) => h.value.trim());
   const rows: any[] = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const values = parseLine(lines[i]);
+  // Safe numeric pattern: standard decimal without leading zeros (except "0" / "-0" / "0.xxx") and without "+" prefix
+  const safeNumRegex = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
+  for (let r = 1; r < records.length; r++) {
+    const record = records[r];
     const obj: Record<string, any> = {};
 
     headers.forEach((header, index) => {
-      let val: any = values[index] ?? "";
-      // Type coercion for numbers
-      if (val !== "" && !isNaN(Number(val))) {
-        val = Number(val);
-      } else if (val.toLowerCase() === "true") {
-        val = true;
-      } else if (val.toLowerCase() === "false") {
-        val = false;
+      const cell = record[index];
+      const rawVal = cell ? cell.value : "";
+      let val: any = rawVal;
+
+      if (!cell?.quoted && rawVal !== "") {
+        if (rawVal.toLowerCase() === "true") {
+          val = true;
+        } else if (rawVal.toLowerCase() === "false") {
+          val = false;
+        } else if (safeNumRegex.test(rawVal)) {
+          const parsed = Number(rawVal);
+          if (
+            Number.isFinite(parsed) &&
+            (rawVal.includes(".") || Math.abs(parsed) <= Number.MAX_SAFE_INTEGER)
+          ) {
+            val = parsed;
+          }
+        }
       }
+
       obj[header || `col_${index + 1}`] = val;
     });
 
@@ -105,7 +153,7 @@ export function csvToJson(csvStr: string): any[] {
 export function jsonToXml(jsonStr: string, rootElement = "root"): string {
   let data: any;
   try {
-    data = JSON.parse(jsonStr);
+    data = JSON.parse(jsonStr.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("Invalid JSON format. Please provide valid JSON.");
   }
@@ -156,23 +204,25 @@ export function jsonToXml(jsonStr: string, rootElement = "root"): string {
 
 export function xmlToJson(xmlStr: string): any {
   const parser = new DOMParser();
-  const xmlDoc = parser.parseFromString(xmlStr, "application/xml");
+  const xmlDoc = parser.parseFromString(xmlStr.replace(/^\uFEFF/, ""), "application/xml");
 
   const parseError = xmlDoc.querySelector("parsererror");
   if (parseError) {
     throw new Error("Invalid XML document: " + parseError.textContent);
   }
 
+  const isTextLike = (n: Node) => n.nodeType === 3 || n.nodeType === 4; // TEXT_NODE or CDATA_SECTION_NODE
+
   const nodeToObject = (node: Node): any => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return node.nodeValue?.trim() || "";
+    if (isTextLike(node)) {
+      return node.nodeValue ?? "";
     }
 
-    if (node.nodeType === Node.ELEMENT_NODE) {
+    if (node.nodeType === 1) {
       const element = node as Element;
       const obj: Record<string, any> = {};
 
-      if (element.attributes.length > 0) {
+      if (element.attributes && element.attributes.length > 0) {
         obj["@attributes"] = {};
         for (let i = 0; i < element.attributes.length; i++) {
           const attr = element.attributes[i];
@@ -180,28 +230,36 @@ export function xmlToJson(xmlStr: string): any {
         }
       }
 
-      const children = Array.from(element.childNodes).filter(
-        (c) => c.nodeType === Node.ELEMENT_NODE || (c.nodeType === Node.TEXT_NODE && c.nodeValue?.trim())
-      );
+      const rawChildren = Array.from(element.childNodes || []);
+      const elementChildren = rawChildren.filter((c) => c.nodeType === 1) as Element[];
+      const textParts = rawChildren
+        .filter((c) => isTextLike(c))
+        .map((c) => (c.nodeType === 4 ? c.nodeValue || "" : (c.nodeValue || "").trim()))
+        .filter((s) => s.length > 0);
 
-      if (children.length === 1 && children[0].nodeType === Node.TEXT_NODE) {
-        const textVal = children[0].nodeValue?.trim() || "";
-        return Object.keys(obj).length > 0 ? { ...obj, value: textVal } : textVal;
+      if (elementChildren.length === 0) {
+        const combinedText = textParts.join("");
+        if (combinedText.length > 0) {
+          return Object.keys(obj).length > 0 ? { ...obj, value: combinedText } : combinedText;
+        }
+        return Object.keys(obj).length > 0 ? obj : "";
       }
 
-      children.forEach((child) => {
-        if (child.nodeType === Node.ELEMENT_NODE) {
-          const childName = (child as Element).tagName;
-          const childVal = nodeToObject(child);
+      if (textParts.length > 0) {
+        obj["#text"] = textParts.join(" ");
+      }
 
-          if (obj[childName]) {
-            if (!Array.isArray(obj[childName])) {
-              obj[childName] = [obj[childName]];
-            }
-            obj[childName].push(childVal);
-          } else {
-            obj[childName] = childVal;
+      elementChildren.forEach((child) => {
+        const childName = child.tagName;
+        const childVal = nodeToObject(child);
+
+        if (childName in obj) {
+          if (!Array.isArray(obj[childName])) {
+            obj[childName] = [obj[childName]];
           }
+          obj[childName].push(childVal);
+        } else {
+          obj[childName] = childVal;
         }
       });
 
