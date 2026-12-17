@@ -6,6 +6,97 @@ import {
   isValidTransferId,
 } from "@/lib/transfer-store";
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildUploadingHtmlPage(fileName: string): string {
+  const safeDisplayName = escapeHtml(fileName || "your file");
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="refresh" content="2" />
+  <title>Preparing File Download | SwitchRX</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #EEF1F6;
+      color: #181A20;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 20px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 16px;
+      border-radius: 9999px;
+      border: 3px solid rgba(238, 84, 72, 0.2);
+      border-top-color: #EE5448;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      line-height: 1.3;
+    }
+    p {
+      margin: 0 0 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #475569;
+    }
+    .file {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #181A20;
+      background: #F1F5F9;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>Preparing your file</h1>
+    <p>Preparing your file — download will begin automatically in a moment...</p>
+    <div class="file">${safeDisplayName}</div>
+  </main>
+</body>
+</html>`;
+}
+
 function buildExpiredHtmlPage(): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -105,6 +196,10 @@ function buildContentDisposition(fileName: string, mimeType: string, forceDownlo
   return `${dispositionType}; filename="${asciiFallback}"; filename*=UTF-8''${encodedName}`;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function handleTransferDownload(
   request: NextRequest,
   id: string,
@@ -114,9 +209,38 @@ export async function handleTransferDownload(
     return expiredResponse();
   }
 
-  const meta = await getTransferMeta(id);
+  let meta = await getTransferMeta(id);
+  if (meta && meta.status === "uploading") {
+    const maxWaitMs = isHead ? 5000 : 8000;
+    const deadline = Date.now() + maxWaitMs;
+    while (meta && meta.status === "uploading" && Date.now() <= meta.expiresAt && Date.now() < deadline) {
+      await sleep(250);
+      meta = await getTransferMeta(id);
+    }
+  }
+
   if (!meta || Date.now() > meta.expiresAt) {
     return expiredResponse();
+  }
+
+  if (meta.status === "uploading") {
+    if (isHead) {
+      return new NextResponse(null, {
+        status: 202,
+        headers: {
+          "Cache-Control": "private, no-store, max-age=0",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      });
+    }
+    return new NextResponse(buildUploadingHtmlPage(meta.fileName), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "private, no-store, max-age=0",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
   }
 
   const forceDownload = request.nextUrl.searchParams.get("download") === "1";

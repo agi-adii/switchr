@@ -2,11 +2,33 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getCache } from "@vercel/functions";
+import {
+  CACHE_CHUNK_BYTES,
+  MAX_CACHE_CHUNKS,
+  MAX_TRANSFER_BYTES,
+  MAX_UPLOAD_CHUNKS,
+  SUBCHUNKS_PER_UPLOAD_CHUNK,
+  TRANSFER_TTL_SECONDS,
+  UPLOAD_CHUNK_BYTES,
+  isValidTransferId,
+  sanitizeFileName,
+} from "@/lib/transfer-constants";
 
-export const TRANSFER_TTL_SECONDS = 900; // 15 minutes
-export const MAX_TRANSFER_BYTES = 25 * 1024 * 1024; // 25 MB
-export const MAX_CHUNK_BYTES = 900 * 1024; // 900 KB raw -> ~1.2 MB base64 (safe under 2 MB Runtime Cache & 4.5 MB body limit)
-export const MAX_CHUNKS = 32;
+export {
+  CACHE_CHUNK_BYTES,
+  MAX_CACHE_CHUNKS,
+  MAX_TRANSFER_BYTES,
+  MAX_UPLOAD_CHUNKS,
+  SUBCHUNKS_PER_UPLOAD_CHUNK,
+  TRANSFER_TTL_SECONDS,
+  UPLOAD_CHUNK_BYTES,
+  isValidTransferId,
+  sanitizeFileName,
+};
+
+// Backward-compatible aliases
+export const MAX_CHUNK_BYTES = UPLOAD_CHUNK_BYTES;
+export const MAX_CHUNKS = MAX_CACHE_CHUNKS;
 
 export interface TransferMeta {
   id: string;
@@ -16,6 +38,7 @@ export interface TransferMeta {
   totalChunks: number;
   createdAt: number;
   expiresAt: number;
+  status?: "uploading" | "ready";
 }
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -53,19 +76,6 @@ const INLINE_PREVIEWABLE_MIMES = new Set([
   "image/webp",
   "image/gif",
 ]);
-
-export function isValidTransferId(id: string): boolean {
-  return /^[a-f0-9]{24,32}$/.test(id);
-}
-
-export function sanitizeFileName(name: string): string {
-  const base = (name || "")
-    .replace(/[/\\]/g, "_")
-    .replace(/[\x00-\x1f\x7f"<>:|?*]/g, "")
-    .trim()
-    .slice(0, 180);
-  return base || "switchr-file.bin";
-}
 
 export function inferMimeType(fileName: string, provided?: string): string {
   const cleanProvided = (provided || "").split(";")[0].trim().toLowerCase();
@@ -152,6 +162,30 @@ export async function saveTransferChunk(
   const dir = getLocalTransferDir(id);
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, `chunk-${index}.bin`), bytes);
+}
+
+export async function saveTransferUploadChunk(
+  id: string,
+  uploadChunkIndex: number,
+  chunkBytes: Uint8Array
+): Promise<number> {
+  if (!isValidTransferId(id)) {
+    throw new Error("Invalid transfer id");
+  }
+
+  const writes: Array<Promise<void>> = [];
+  const baseCacheIndex = uploadChunkIndex * SUBCHUNKS_PER_UPLOAD_CHUNK;
+
+  for (let k = 0; k < SUBCHUNKS_PER_UPLOAD_CHUNK; k++) {
+    const offset = k * CACHE_CHUNK_BYTES;
+    if (offset >= chunkBytes.byteLength) break;
+    const end = Math.min(chunkBytes.byteLength, offset + CACHE_CHUNK_BYTES);
+    const slice = chunkBytes.subarray(offset, end);
+    writes.push(saveTransferChunk(id, baseCacheIndex + k, slice));
+  }
+
+  await Promise.all(writes);
+  return writes.length;
 }
 
 export async function getTransferChunk(
