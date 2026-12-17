@@ -13,12 +13,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     resolveAlias: {
       canvas: "./lib/empty-module.js",
+      ws: "./lib/empty-module.js",
     },
   },
   webpack: (config, { isServer }) => {
     config.resolve.alias = {
       ...config.resolve.alias,
       canvas: false,
+      ws: false,
+      "@aws-sdk/credential-provider-web-identity": false,
     };
     if (!isServer) {
       config.resolve.fallback = {
