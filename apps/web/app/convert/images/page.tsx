@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ConverterTemplate } from "@/components/converter-template";
 import { convertImage } from "@/lib/converters/image-converter";
 import { imagesToPdf } from "@/lib/converters/pdf-tools";
-import { Sliders, Sparkles } from "lucide-react";
+import { Sparkles, ShieldCheck } from "lucide-react";
 
 
 const IMAGE_HOW_TO_STEPS = [
@@ -48,7 +48,6 @@ const IMAGE_FAQS = [
 ];
 
 export default function ImageConverterPage() {
-  const [quality, setQuality] = useState(85);
   const [resizeWidth, setResizeWidth] = useState<string>("");
   const [resizeHeight, setResizeHeight] = useState<string>("");
 
@@ -69,7 +68,7 @@ export default function ImageConverterPage() {
       file,
       {
         toFormat,
-        quality: quality / 100,
+        quality: 1.0,
         width: resizeWidth ? Number(resizeWidth) : undefined,
         height: resizeHeight ? Number(resizeHeight) : undefined,
         maintainAspectRatio: true,
@@ -85,26 +84,17 @@ export default function ImageConverterPage() {
 
   const advancedOptions = (
     <div className="space-y-4 p-4 rounded-2xl bg-muted/40 border border-border text-xs">
-      <div className="space-y-2">
-        <div className="flex justify-between font-semibold">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <Sliders className="w-3.5 h-3.5" /> Quality Setting:
-          </span>
-          <span className="font-mono text-primary">{quality}%</span>
-        </div>
-        <input
-          type="range"
-          min="20"
-          max="100"
-          value={quality}
-          onChange={(e) => setQuality(Number(e.target.value))}
-          className="w-full accent-primary cursor-pointer"
-        />
-        <div className="flex justify-between text-[10px] text-muted-foreground">
-          <span>High Compression</span>
-          <span>Balanced</span>
-          <span>Maximum Quality</span>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/60">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full text-[11px]">
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+          Full Original Quality — No Compression Applied
+        </span>
+        <a
+          href="/compress?tab=image"
+          className="text-primary font-semibold hover:underline text-[11px]"
+        >
+          Need a smaller file? Use Smart Compressor &rarr;
+        </a>
       </div>
 
       <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">

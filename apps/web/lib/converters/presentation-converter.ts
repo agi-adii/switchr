@@ -749,13 +749,13 @@ export async function presentationToPdf(
           if (renderedDataUrl) {
             pdf.addImage(
               renderedDataUrl,
-              "JPEG",
+              "PNG",
               0,
               0,
               visual.widthPt,
               visual.heightPt,
               undefined,
-              "FAST"
+              "NONE"
             );
           } else {
             renderVisualSlideToJsPdf(pdf, slide);
@@ -932,11 +932,11 @@ export async function presentationToPdf(
         if (!hasBodyText) {
           const maxW = widthMm - 48;
           const maxH = heightMm - currentY - 20;
-          pdf.addImage(img.dataUrl, imgFormat, 24, currentY, maxW, Math.max(40, maxH), undefined, "FAST");
+          pdf.addImage(img.dataUrl, imgFormat, 24, currentY, maxW, Math.max(40, maxH), undefined, "NONE");
         } else {
           const maxImgWidth = (widthMm - 40) * 0.35;
           const maxImgHeight = heightMm - 60;
-          pdf.addImage(img.dataUrl, imgFormat, imageStartX, 42, maxImgWidth, maxImgHeight, undefined, "FAST");
+          pdf.addImage(img.dataUrl, imgFormat, imageStartX, 42, maxImgWidth, maxImgHeight, undefined, "NONE");
         }
       } catch (imgErr) {
         console.warn(`Failed to render slide image for slide ${slide.slideNumber}:`, imgErr);

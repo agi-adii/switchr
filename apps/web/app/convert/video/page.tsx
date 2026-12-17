@@ -47,7 +47,7 @@ const VIDEO_FAQS = [
 ];
 
 export default function VideoConverterPage() {
-  const [preset, setPreset] = useState("balanced");
+  const [preset, setPreset] = useState("original");
 
   const handleConvert = async (
     file: File,
@@ -58,7 +58,14 @@ export default function VideoConverterPage() {
       const res = await convertVideoToGif(
         file,
         {
-          preset: preset === "high" ? "high" : preset === "small" ? "small" : "balanced",
+          preset:
+            preset === "original"
+              ? "original"
+              : preset === "high"
+              ? "high"
+              : preset === "small"
+              ? "small"
+              : "balanced",
         },
         onProgress
       );

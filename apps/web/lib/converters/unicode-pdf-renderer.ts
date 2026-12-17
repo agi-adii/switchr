@@ -451,8 +451,8 @@ export async function renderStyledDocumentToPdf(
       if (pageIndex > 0) {
         pdf.addPage([pageW, pageH], orientation);
       }
-      const imgData = canvas.toDataURL("image/jpeg", 0.94);
-      pdf.addImage(imgData, "JPEG", 0, 0, pageW, pageH, undefined, "FAST");
+      const imgData = canvas.toDataURL("image/png");
+      pdf.addImage(imgData, "PNG", 0, 0, pageW, pageH, undefined, "NONE");
       canvas.width = 0;
       canvas.height = 0;
       pageIndex++;
@@ -723,7 +723,7 @@ export async function renderStyledDocumentToPdf(
           ? contentX + contentW - drawW
           : contentX;
       try {
-        pdf.addImage(block.dataUrl, block.pdfFormat, drawX, curY, drawW, drawH, undefined, "FAST");
+        pdf.addImage(block.dataUrl, block.pdfFormat, drawX, curY, drawW, drawH, undefined, "NONE");
         curY += drawH + 8;
       } catch {
         // skip unsupported image in headless mode

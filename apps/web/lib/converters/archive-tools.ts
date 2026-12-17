@@ -9,7 +9,8 @@ export interface ZipEntry {
 
 export async function createZip(
   files: { name: string; file: Blob | File }[],
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  options?: { compress?: boolean }
 ): Promise<Blob> {
   const zip = new JSZip();
 
@@ -17,11 +18,13 @@ export async function createZip(
     zip.file(name, file);
   });
 
+  const shouldCompress = options?.compress === true;
+
   return zip.generateAsync(
     {
       type: "blob",
-      compression: "DEFLATE",
-      compressionOptions: { level: 6 },
+      compression: shouldCompress ? "DEFLATE" : "STORE",
+      ...(shouldCompress ? { compressionOptions: { level: 6 } } : {}),
     },
     (metadata) => {
       if (onProgress) onProgress(metadata.percent);

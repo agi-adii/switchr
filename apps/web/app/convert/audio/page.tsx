@@ -46,8 +46,8 @@ const AUDIO_FAQS = [
 ];
 
 export default function AudioConverterPage() {
-  const [bitrate, setBitrate] = useState("192k");
-  const [sampleRate, setSampleRate] = useState("44100");
+  const [bitrate, setBitrate] = useState("320k");
+  const [sampleRate, setSampleRate] = useState("");
 
   const handleConvert = async (
     file: File,
@@ -89,6 +89,7 @@ export default function AudioConverterPage() {
           onChange={(e) => setSampleRate(e.target.value)}
           className="w-full px-3 py-1.5 rounded-lg bg-background border border-border text-xs"
         >
+          <option value="">Original (No Resampling)</option>
           <option value="44100">44.1 kHz (CD Quality)</option>
           <option value="48000">48.0 kHz (Broadcast)</option>
         </select>

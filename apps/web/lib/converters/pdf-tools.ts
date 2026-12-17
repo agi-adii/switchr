@@ -36,8 +36,8 @@ export async function imagesToPdf(
         const heic2any = heic2anyModule.default || heic2anyModule;
         const converted = await heic2any({
           blob: file,
-          toType: "image/jpeg",
-          quality: options.quality ?? 0.92,
+          toType: options.quality === undefined ? "image/png" : "image/jpeg",
+          quality: options.quality ?? 1.0,
         });
         imageBlob = Array.isArray(converted) ? converted[0] : converted;
       } catch (heicErr) {
@@ -45,6 +45,22 @@ export async function imagesToPdf(
         throw new Error(
           `Failed to decode HEIC file "${file.name}". Please ensure it is a valid HEIC/HEIF photo.`
         );
+      }
+    }
+
+    const isSourceJpeg =
+      rawExt === "jpg" || rawExt === "jpeg" || file.type === "image/jpeg";
+    let rawJpegDataUrl: string | null = null;
+    if (isSourceJpeg && options.quality === undefined && typeof FileReader !== "undefined") {
+      try {
+        rawJpegDataUrl = await new Promise<string>((res, rej) => {
+          const reader = new FileReader();
+          reader.onload = () => res(String(reader.result));
+          reader.onerror = () => rej(new Error("Failed to read JPEG data"));
+          reader.readAsDataURL(file);
+        });
+      } catch {
+        rawJpegDataUrl = null;
       }
     }
 
@@ -118,44 +134,68 @@ export async function imagesToPdf(
             y = margin + (availHeight - renderHeight) / 2;
           }
 
-          // Rasterize onto a clean white-backed high-DPI canvas so SVG, transparent PNG/WebP, AVIF, BMP, and GIF never render black backgrounds
-          const isVectorSvg = rawExt === "svg" || file.type === "image/svg+xml";
-          const minVectorDim = 1600;
-          const scaleUp =
-            isVectorSvg && Math.max(natW, natH) < minVectorDim
-              ? minVectorDim / Math.max(natW, natH)
-              : 1;
-          const canvasW = Math.max(1, Math.round(natW * scaleUp));
-          const canvasH = Math.max(1, Math.round(natH * scaleUp));
-
-          const canvas = document.createElement("canvas");
-          canvas.width = canvasW;
-          canvas.height = canvasH;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) {
-            throw new Error("Could not acquire 2D canvas context for PDF image placement");
+          // Embed original JPEG bytes directly when uncompressed mode is active (zero re-encoding loss)
+          let embeddedOriginalJpeg = false;
+          if (rawJpegDataUrl) {
+            try {
+              pdf.addImage(
+                rawJpegDataUrl,
+                "JPEG",
+                x,
+                y,
+                renderWidth,
+                renderHeight,
+                undefined,
+                "NONE"
+              );
+              embeddedOriginalJpeg = true;
+            } catch {
+              embeddedOriginalJpeg = false;
+            }
           }
 
-          ctx.fillStyle = "#FFFFFF";
-          ctx.fillRect(0, 0, canvasW, canvasH);
-          ctx.drawImage(img, 0, 0, canvasW, canvasH);
+          if (!embeddedOriginalJpeg) {
+            // Rasterize onto a clean white-backed full-resolution canvas so SVG, transparent PNG/WebP, AVIF, BMP, and GIF never render black backgrounds
+            const isVectorSvg = rawExt === "svg" || file.type === "image/svg+xml";
+            const minVectorDim = 1600;
+            const scaleUp =
+              isVectorSvg && Math.max(natW, natH) < minVectorDim
+                ? minVectorDim / Math.max(natW, natH)
+                : 1;
+            const canvasW = Math.max(1, Math.round(natW * scaleUp));
+            const canvasH = Math.max(1, Math.round(natH * scaleUp));
 
-          const useLosslessPng = rawExt === "png" || isVectorSvg;
-          const dataUrl = useLosslessPng
-            ? canvas.toDataURL("image/png")
-            : canvas.toDataURL("image/jpeg", options.quality ?? 0.92);
+            const canvas = document.createElement("canvas");
+            canvas.width = canvasW;
+            canvas.height = canvasH;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              throw new Error("Could not acquire 2D canvas context for PDF image placement");
+            }
 
-          pdf.addImage(
-            dataUrl,
-            useLosslessPng ? "PNG" : "JPEG",
-            x,
-            y,
-            renderWidth,
-            renderHeight
-          );
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, canvasW, canvasH);
+            ctx.drawImage(img, 0, 0, canvasW, canvasH);
 
-          canvas.width = 0;
-          canvas.height = 0;
+            const useLosslessPng = options.quality === undefined || options.quality >= 1;
+            const dataUrl = useLosslessPng
+              ? canvas.toDataURL("image/png")
+              : canvas.toDataURL("image/jpeg", options.quality);
+
+            pdf.addImage(
+              dataUrl,
+              useLosslessPng ? "PNG" : "JPEG",
+              x,
+              y,
+              renderWidth,
+              renderHeight,
+              undefined,
+              "NONE"
+            );
+
+            canvas.width = 0;
+            canvas.height = 0;
+          }
           URL.revokeObjectURL(objectUrl);
 
           if (onProgress) onProgress((i + 1) / files.length);
@@ -268,7 +308,7 @@ export async function pdfToImages(
   options: PdfToImageOptions = {},
   onProgress?: (progress: number, currentPage: number, totalPages: number) => void
 ): Promise<ConvertedPdfPage[]> {
-  const { format = "png", quality = 0.92, scale = 1.5, pageNumbers } = options;
+  const { format = "png", quality = 1.0, scale = 2.0, pageNumbers } = options;
   const pdfjs = await getPdfJs();
   const buffer = await file.arrayBuffer();
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
@@ -460,7 +500,7 @@ export async function protectPdf(
       viewport,
     }).promise;
 
-    const imgData = canvas.toDataURL("image/jpeg", 0.92);
+    const imgData = canvas.toDataURL("image/png");
 
     if (i === 1) {
       pdf = new jsPDF({
@@ -473,10 +513,10 @@ export async function protectPdf(
           userPermissions: permissionsList,
         },
       });
-      pdf.addImage(imgData, "JPEG", 0, 0, ptWidth, ptHeight);
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
     } else if (pdf) {
       pdf.addPage([ptWidth, ptHeight], orientation);
-      pdf.addImage(imgData, "JPEG", 0, 0, ptWidth, ptHeight);
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
     }
 
     // Release canvas memory
@@ -581,7 +621,7 @@ export async function unlockPdf(
       viewport: renderViewport,
     }).promise;
 
-    const imgData = canvas.toDataURL("image/jpeg", 0.92);
+    const imgData = canvas.toDataURL("image/png");
 
     if (i === 1) {
       pdf = new jsPDF({
@@ -589,10 +629,10 @@ export async function unlockPdf(
         unit: "pt",
         format: [ptWidth, ptHeight],
       });
-      pdf.addImage(imgData, "JPEG", 0, 0, ptWidth, ptHeight);
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
     } else if (pdf) {
       pdf.addPage([ptWidth, ptHeight], orientation);
-      pdf.addImage(imgData, "JPEG", 0, 0, ptWidth, ptHeight);
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
     }
 
     // Free canvas backing buffer to prevent memory leaks on large multi-page PDFs

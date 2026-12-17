@@ -79,7 +79,7 @@ export function PseoConverterClient({ pair }: Props) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // Video to GIF options
-  const [gifPreset, setGifPreset] = useState<"high" | "balanced" | "small">("balanced");
+  const [gifPreset, setGifPreset] = useState<"original" | "high" | "balanced" | "small">("original");
   const [gifDuration, setGifDuration] = useState<number>(15);
   const [gifLoop, setGifLoop] = useState<boolean>(true);
 
@@ -117,7 +117,7 @@ export function PseoConverterClient({ pair }: Props) {
         copied.forEach((page) => mergedPdf.addPage(page));
         onProgress(0.2 + (0.7 * (i + 1)) / files.length);
       }
-      const outBytes = await mergedPdf.save({ useObjectStreams: true });
+      const outBytes = await mergedPdf.save({ useObjectStreams: false });
       onProgress(1.0);
       const blob = new Blob([outBytes as any], { type: "application/pdf" });
       return {
@@ -417,7 +417,7 @@ export function PseoConverterClient({ pair }: Props) {
           type: "application/pdf",
         });
         const imgFmt = toFormat.toLowerCase() === "jpg" ? "jpeg" : "png";
-        const pages = await pdfToImages(unlockedFile, { format: imgFmt, scale: 1.5 });
+        const pages = await pdfToImages(unlockedFile, { format: imgFmt, scale: 2.0, quality: 1.0 });
         if (pages.length === 1) {
           return {
             url: pages[0].dataUrl,
@@ -488,7 +488,7 @@ export function PseoConverterClient({ pair }: Props) {
           const singleDoc = await PDFDocument.create();
           const [copiedPage] = await singleDoc.copyPages(doc, [p]);
           singleDoc.addPage(copiedPage);
-          const pageBytes = await singleDoc.save({ useObjectStreams: true });
+          const pageBytes = await singleDoc.save({ useObjectStreams: false });
           zip.file(`${cleanBase}-page-${p + 1}.pdf`, pageBytes);
           onProgress(0.2 + (0.7 * (p + 1)) / totalPages);
         }
@@ -514,7 +514,7 @@ export function PseoConverterClient({ pair }: Props) {
       const copiedPages = await newDoc.copyPages(doc, targetIndices);
       copiedPages.forEach((p) => newDoc.addPage(p));
       onProgress(0.85);
-      const pdfBytes = await newDoc.save({ useObjectStreams: true });
+      const pdfBytes = await newDoc.save({ useObjectStreams: false });
       onProgress(1.0);
       const blob = new Blob([pdfBytes as any], { type: "application/pdf" });
       return {
@@ -579,7 +579,7 @@ export function PseoConverterClient({ pair }: Props) {
           ? "jpeg"
           : (toFormat.toLowerCase() as "png" | "jpeg" | "webp");
       const outExt = format === "jpeg" ? "jpg" : format;
-      const pages = await pdfToImages(file, { format, scale: 1.5, quality: 0.92 }, onProgress);
+      const pages = await pdfToImages(file, { format, scale: 2.0, quality: 1.0 }, onProgress);
       if (pages.length === 1) {
         return {
           url: pages[0].dataUrl,
@@ -663,7 +663,10 @@ export function PseoConverterClient({ pair }: Props) {
       targetFmt === "bmp";
     if ((pair.category === "video" || pair.category === "audio") && !(ext === "gif" && isStillImageTarget)) {
       const ffmpeg = await loadFfmpeg();
-      const url = await convertFile(ffmpeg, file, toFormat, onProgress);
+      const url = await convertFile(ffmpeg, file, toFormat, onProgress, {
+        preset: "original",
+        audioBitrate: "320k",
+      });
       return {
         url,
         downloadName: `${cleanBase}.${targetFmt}`,
@@ -675,7 +678,7 @@ export function PseoConverterClient({ pair }: Props) {
       file,
       {
         toFormat,
-        quality: 0.92,
+        quality: 1.0,
         maintainAspectRatio: true,
       },
       onProgress
@@ -705,17 +708,20 @@ export function PseoConverterClient({ pair }: Props) {
               Resolution &amp; Speed Preset:
             </label>
             <span className="text-[10px] text-muted-foreground font-mono">
-              {gifPreset === "high"
+              {gifPreset === "original"
+                ? "Up to 1280px • 15 FPS • Full Fidelity"
+                : gifPreset === "high"
                 ? "640px • 15 FPS • Sharp"
                 : gifPreset === "small"
                 ? "360px • 10 FPS • Discord / Slack"
                 : "480px • 12 FPS • Balanced"}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { id: "balanced", label: "Balanced (480p)", desc: "Best compromise" },
+              { id: "original", label: "Original", desc: "Max fidelity" },
               { id: "high", label: "High (640p)", desc: "Pristine detail" },
+              { id: "balanced", label: "Balanced (480p)", desc: "Medium size" },
               { id: "small", label: "Small (360p)", desc: "Under 5MB" },
             ].map((p) => (
               <button

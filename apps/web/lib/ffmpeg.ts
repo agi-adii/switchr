@@ -96,11 +96,11 @@ export const convertFile = async (
       args.push("-vn");
 
       if (fmt === "mp3") {
-        args.push("-c:a", "libmp3lame", "-b:a", options.audioBitrate || "192k");
+        args.push("-c:a", "libmp3lame", "-b:a", options.audioBitrate || "320k");
       } else if (fmt === "aac" || fmt === "m4a") {
-        args.push("-c:a", "aac", "-b:a", options.audioBitrate || "192k");
+        args.push("-c:a", "aac", "-b:a", options.audioBitrate || "320k");
       } else if (fmt === "ogg") {
-        args.push("-c:a", "libvorbis", "-b:a", options.audioBitrate || "192k");
+        args.push("-c:a", "libvorbis", "-b:a", options.audioBitrate || "320k");
       } else if (fmt === "flac") {
         args.push("-c:a", "flac");
       } else if (fmt === "wav") {
@@ -110,18 +110,21 @@ export const convertFile = async (
       if (options.sampleRate) {
         args.push("-ar", options.sampleRate);
       }
-    } else if (fmt === "mp4" || fmt === "mov") {
+    } else if (fmt === "mp4" || fmt === "mov" || fmt === "mkv") {
+      const preset = options.preset || "original";
       const crf =
-        options.preset === "high" || options.preset === "original"
+        preset === "original"
+          ? "16"
+          : preset === "high"
           ? "19"
-          : options.preset === "small"
+          : preset === "small"
           ? "28"
-          : options.preset === "mobile"
+          : preset === "mobile"
           ? "26"
           : "23";
 
       const scaleFilter =
-        options.preset === "mobile"
+        preset === "mobile"
           ? "scale=min(720\\,iw):-2"
           : "scale=trunc(iw/2)*2:trunc(ih/2)*2";
 
@@ -137,10 +140,12 @@ export const convertFile = async (
         "-pix_fmt",
         "yuv420p",
         "-c:a",
-        "aac"
+        "aac",
+        "-b:a",
+        options.audioBitrate || "320k"
       );
     } else if (fmt === "webm") {
-      args.push("-c:v", "libvpx", "-b:v", "1M", "-c:a", "libvorbis");
+      args.push("-c:v", "libvpx", "-crf", "10", "-b:v", "8M", "-c:a", "libvorbis", "-b:a", "320k");
     } else if (fmt === "gif") {
       args.push(
         "-vf",

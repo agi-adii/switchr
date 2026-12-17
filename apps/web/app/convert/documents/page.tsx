@@ -73,7 +73,7 @@ export default function DocumentConverterPage() {
         const { PDFDocument } = await import("pdf-lib");
         const bytes = await file.arrayBuffer();
         const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-        const outBytes = await doc.save({ useObjectStreams: true });
+        const outBytes = await doc.save({ useObjectStreams: false });
         onProgress(1.0);
         const blob = new Blob([outBytes as any], { type: "application/pdf" });
         return {

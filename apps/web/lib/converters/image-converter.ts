@@ -123,10 +123,17 @@ export async function convertImage(
     try {
       const heic2anyModule = await import("heic2any");
       const heic2any = heic2anyModule.default || heic2anyModule;
+      const fmtLower = options.toFormat.toLowerCase();
+      const isLosslessTarget =
+        fmtLower === "png" ||
+        fmtLower === "bmp" ||
+        fmtLower === "ico" ||
+        fmtLower === "gif" ||
+        options.quality === undefined;
       const converted = await heic2any({
         blob: file,
-        toType: options.toFormat.toLowerCase() === "png" ? "image/png" : "image/jpeg",
-        quality: options.quality ?? 0.92,
+        toType: isLosslessTarget ? "image/png" : "image/jpeg",
+        quality: options.quality ?? 1.0,
       });
       sourceBlob = Array.isArray(converted) ? converted[0] : converted;
     } catch (heicErr) {
@@ -196,7 +203,7 @@ export async function convertImage(
           mimeType = "image/bmp";
         }
 
-        const quality = options.quality ?? 0.92;
+        const quality = options.quality ?? 1.0;
 
         if (onProgress) onProgress(0.8);
 

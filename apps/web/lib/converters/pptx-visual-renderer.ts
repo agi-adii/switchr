@@ -2123,7 +2123,7 @@ export async function renderVisualSlideToCanvasDataUrl(
     ctx.restore();
   }
 
-  return canvas.toDataURL("image/jpeg", 0.94);
+  return canvas.toDataURL("image/png");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2225,7 +2225,7 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
       }
     } else if (el.kind === "image" && el.pdfFormat) {
       try {
-        pdf.addImage(el.dataUrl, el.pdfFormat, x, y, w, h, undefined, "FAST");
+        pdf.addImage(el.dataUrl, el.pdfFormat, x, y, w, h, undefined, "NONE");
       } catch {
         // skip invalid image
       }

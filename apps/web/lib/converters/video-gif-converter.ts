@@ -3,7 +3,7 @@ import { fetchFile } from "@ffmpeg/util";
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
 
 export interface VideoToGifOptions {
-  preset?: "high" | "balanced" | "small";
+  preset?: "original" | "high" | "balanced" | "small";
   fps?: number;
   maxWidth?: number;
   maxDuration?: number;
@@ -33,15 +33,21 @@ interface ResolvedOptions {
 }
 
 function resolveOptions(opts?: VideoToGifOptions): ResolvedOptions {
-  const preset = opts?.preset || "balanced";
+  const preset = opts?.preset || "original";
 
-  let defaultFps = 12;
-  let defaultWidth = 480;
+  let defaultFps = 15;
+  let defaultWidth = 1280;
   let defaultColors = 256;
-  let defaultDither: "bayer" | "floyd_steinberg" | "none" = "bayer";
+  let defaultDither: "bayer" | "floyd_steinberg" | "none" = "floyd_steinberg";
   let defaultDuration = 15;
 
-  if (preset === "high") {
+  if (preset === "balanced") {
+    defaultFps = 12;
+    defaultWidth = 480;
+    defaultColors = 256;
+    defaultDither = "bayer";
+    defaultDuration = 15;
+  } else if (preset === "high") {
     defaultFps = 15;
     defaultWidth = 640;
     defaultColors = 256;

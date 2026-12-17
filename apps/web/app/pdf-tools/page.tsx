@@ -172,8 +172,8 @@ export default function PdfToolsPage() {
   const [convertProgress, setConvertProgress] = useState(0);
   const [currentConvertingPage, setCurrentConvertingPage] = useState(0);
   const [pdfOutputFormat, setPdfOutputFormat] = useState<"png" | "jpeg" | "webp">("png");
-  const [pdfScale, setPdfScale] = useState<number>(1.5);
-  const [pdfQuality, setPdfQuality] = useState<number>(92);
+  const [pdfScale, setPdfScale] = useState<number>(2.0);
+  const [pdfQuality, setPdfQuality] = useState<number>(100);
   const [pageSelectionMode, setPageSelectionMode] = useState<"all" | "custom">("all");
   const [customRange, setCustomRange] = useState<string>("");
   const [convertedPages, setConvertedPages] = useState<ConvertedPdfPage[]>([]);

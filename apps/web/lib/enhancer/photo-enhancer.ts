@@ -826,7 +826,7 @@ export async function enhanceImageFile(
   const outFmt = settings.outputFormat || "jpg";
   const mimeType =
     outFmt === "png" ? "image/png" : outFmt === "webp" ? "image/webp" : "image/jpeg";
-  const encodeQuality = outFmt === "png" ? undefined : 0.95;
+  const encodeQuality = outFmt === "png" ? undefined : 1.0;
 
   const finalBlob = await new Promise<Blob>((resolve, reject) => {
     finalCanvas.toBlob(
