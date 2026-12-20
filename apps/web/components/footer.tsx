@@ -59,6 +59,7 @@ export function Footer() {
               <li><Link href="/pdf-tools" className="hover:text-[#EE5448] transition-colors">PDF Management Suite</Link></li>
               <li><Link href="/compress" className="hover:text-[#EE5448] transition-colors">Smart File Compressor</Link></li>
               <li><Link href="/tools/enhance" className="hover:text-[#EE5448] transition-colors">AI Photo Enhancer</Link></li>
+              <li><Link href="/tools/crop" className="hover:text-[#EE5448] transition-colors">Crop &amp; Rotate Image</Link></li>
               <li><Link href="/tools/archive" className="hover:text-[#EE5448] transition-colors">ZIP Archive Tools</Link></li>
               <li><Link href="/convert/data" className="hover:text-[#EE5448] transition-colors">JSON &amp; CSV Data Studio</Link></li>
               <li><Link href="/tools" className="hover:text-[#dc4438] font-semibold text-[#EE5448]">Tools Directory &rarr;</Link></li>

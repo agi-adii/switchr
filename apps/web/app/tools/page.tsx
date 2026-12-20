@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Sparkles,
   Layers,
+  Crop,
 } from "lucide-react";
 import { PSEO_PAIRS } from "@/lib/pseo-registry";
 import { motion, type Variants } from "framer-motion";
@@ -26,6 +27,7 @@ const TOOL_GROUPS = [
     badge: "Visual & Photos",
     tools: [
       { name: "AI Photo Enhancer", desc: "Real-ESRGAN neural super-resolution, dynamic range & tone calibration", href: "/tools/enhance", icon: Sparkles, iconBg: "#8B3DB8", tag: "AI" },
+      { name: "Crop & Rotate Image", desc: "Crop, rotate and flip photos with square, 16:9 and passport presets", href: "/tools/crop", icon: Crop, iconBg: "#0284C7", tag: "NEW" },
       { name: "Image Converter", desc: "Convert JPG, PNG, WEBP, SVG, and BMP", href: "/convert/images", icon: FileImage, iconBg: "#2E67C8" },
       { name: "Image Compressor", desc: "Reduce photo file sizes with smart adaptive compression", href: "/compress", icon: FileImage, iconBg: "#189B6E" },
       { name: "Image to PDF", desc: "Compile single or multiple photos into PDF", href: "/pdf-tools?tab=images", icon: FileText, iconBg: "#E6A825" },
