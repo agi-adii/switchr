@@ -72,23 +72,24 @@ export function Navbar() {
               <rect x="6" y="16" width="12" height="5" rx="2.5" fill="#EE5448" />
               <rect x="18" y="15" width="12" height="5" rx="2.5" fill="#23272F" />
             </svg>
-            <span className="text-xl font-extrabold tracking-tight text-[#181A20]">
+            <span className="text-lg font-semibold tracking-tight text-[#181A20]">
               SwitchRX
             </span>
           </Link>
 
           {/* Center Nav Links */}
-          <nav className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-medium text-[#22252A]">
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-6 whitespace-nowrap text-sm font-medium">
             {CENTER_NAV_LINKS.map((link) => {
               const active = isLinkActive(link.href);
               return (
                 <Link
                   key={link.label}
                   href={link.href}
+                  aria-current={active ? "page" : undefined}
                   className={`transition-colors ${
                     active
-                      ? "text-[#EE5448] font-semibold"
-                      : "text-[#22252A] hover:text-[#EE5448]"
+                      ? "text-[#C2372D]"
+                      : "text-slate-600 hover:text-[#181A20]"
                   }`}
                 >
                   {link.label}
@@ -98,11 +99,11 @@ export function Navbar() {
           </nav>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 whitespace-nowrap">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-100/80 hover:text-[#181A20] transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-100/80 hover:text-[#181A20] transition-colors cursor-pointer"
               title="Search tools (Ctrl+K)"
               aria-label="Search tools"
             >
@@ -120,21 +121,21 @@ export function Navbar() {
                 className="hidden lg:inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                 title="Install SwitchRX offline app"
               >
-                <DownloadCloud className="h-4 w-4 text-[#EE5448]" />
+                <DownloadCloud className="h-4 w-4" />
                 <span>Install</span>
               </button>
             )}
 
             <Link
               href="/history"
-              className="hidden sm:inline-block text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
+              className="hidden xl:inline-block text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
             >
               History
             </Link>
 
             <Link
               href="/account"
-              className="hidden sm:inline-flex items-center rounded-lg bg-[#EE5448] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#dc4438] transition-colors"
+              className="hidden sm:inline-flex h-9 items-center rounded-lg bg-[#D63F33] px-4 text-sm font-medium text-white hover:bg-[#C2372D] transition-colors"
             >
               Workspace
             </Link>
@@ -143,7 +144,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+              className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               aria-label="Toggle Menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -154,7 +155,7 @@ export function Navbar() {
 
         {/* Clean White Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200/90 bg-white px-4 py-4 shadow-md">
+          <div className="lg:hidden border-t border-slate-200/90 bg-white px-4 py-4 shadow-md">
             <div className="grid grid-cols-1 gap-1">
               {[...CENTER_NAV_LINKS, ...MOBILE_EXTRA_LINKS].map((link) => {
                 const active = isLinkActive(link.href);
@@ -165,7 +166,7 @@ export function Navbar() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                       active
-                        ? "bg-[#EE5448]/10 text-[#EE5448] font-semibold"
+                        ? "bg-slate-100 text-[#181A20]"
                         : "text-[#22252A] hover:bg-slate-100"
                     }`}
                   >
