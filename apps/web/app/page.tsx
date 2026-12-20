@@ -121,6 +121,7 @@ function HomeSearchSync({ onQuery }: { onQuery: (q: string) => void }) {
 const FLAGSHIP_STUDIOS = [
   {
     id: "studio-ai-enhancer",
+    kind: "image" as FileKind,
     meta: "Real-ESRGAN · WebGPU",
     title: "Photo enhancer and 4K upscaler",
     desc: "Upscale photos 2x or 4x with Real-ESRGAN, then adjust them with 14 tone and color sliders, a live RGB histogram and a before and after split view.",
@@ -131,6 +132,7 @@ const FLAGSHIP_STUDIOS = [
   },
   {
     id: "studio-pdf-suite",
+    kind: "pdf" as FileKind,
     meta: "5 tools",
     title: "PDF suite",
     desc: "Combine images and HEIC scans into A4 PDFs, export pages as 300 DPI images in one ZIP, add or remove AES-128 passwords, and turn text into PDF.",
@@ -141,6 +143,7 @@ const FLAGSHIP_STUDIOS = [
   },
   {
     id: "studio-compressor",
+    kind: "pdf" as FileKind,
     meta: "PDF · JPG · PNG · WebP",
     title: "File compressor",
     desc: "Shrink PDFs and photos to fit upload portals and email attachment limits, with a quality slider and the exact bytes saved.",
@@ -151,6 +154,7 @@ const FLAGSHIP_STUDIOS = [
   },
   {
     id: "studio-media-ffmpeg",
+    kind: "video" as FileKind,
     meta: "FFmpeg · WebAssembly",
     title: "Video, GIF and audio converter",
     desc: "Convert MP4, WebM, MOV, MKV and AVI clips, make looping GIFs with an adaptive palette, or convert MP3, WAV, FLAC, AAC, OGG and M4A up to 320 kbps.",
@@ -163,6 +167,7 @@ const FLAGSHIP_STUDIOS = [
   },
   {
     id: "studio-data",
+    kind: "data" as FileKind,
     meta: "RFC 4180 CSV",
     title: "JSON, CSV and XML converter",
     desc: "Convert nested JSON, spreadsheet CSV and XML side by side, with header detection and a live table preview.",
@@ -173,6 +178,7 @@ const FLAGSHIP_STUDIOS = [
   },
   {
     id: "studio-archive-workspace",
+    kind: "archive" as FileKind,
     meta: "Works offline",
     title: "ZIP archives and history",
     desc: "Create ZIP files or open and unpack them without extra software, download recent conversions again, and keep working offline.",
@@ -244,6 +250,81 @@ function getSmartActionHref(ext: string, actionId: string, toFormat: string): st
     default:
       return "/convert";
   }
+}
+
+/*
+ * File kinds: each tool reads as a sheet from the file drawer. The folded
+ * corner carries one toned-down color per kind, so color means file type.
+ */
+type FileKind = "pdf" | "image" | "document" | "video" | "audio" | "data" | "archive";
+
+const KIND_TONE: Record<FileKind, string> = {
+  pdf: "#D63F33",
+  image: "#2F8A7A",
+  document: "#3B68B0",
+  video: "#7057B8",
+  audio: "#B7791F",
+  data: "#4A7A36",
+  archive: "#64748B",
+};
+
+function kindOf(categories: readonly string[]): FileKind {
+  for (const k of ["video", "audio", "data", "archive", "image", "document"] as const) {
+    if (categories.includes(k)) return k;
+  }
+  return "pdf";
+}
+
+function FileIcon({
+  icon: Icon,
+  kind,
+}: {
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  kind: FileKind;
+}) {
+  const tone = KIND_TONE[kind];
+  return (
+    <span
+      className="relative inline-flex h-12 w-10 shrink-0 items-center justify-center transition-transform duration-150 group-hover:-rotate-3"
+      style={{ color: tone }}
+      aria-hidden
+    >
+      <svg viewBox="0 0 40 48" className="absolute inset-0 h-full w-full" fill="none">
+        {/* sheet tucked behind, like the next file in the drawer */}
+        <path
+          d="M8 4.5h20L36.5 13v29a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2Z"
+          fill="currentColor"
+          fillOpacity={0.08}
+          transform="translate(2.5 2.5)"
+        />
+        {/* sheet */}
+        <path
+          d="M5 1.5h20L34.5 11v31a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 42V4A2.5 2.5 0 0 1 5 1.5Z"
+          fill="#FFFFFF"
+          stroke="currentColor"
+          strokeOpacity={0.28}
+        />
+        <path
+          d="M5 1.5h20L34.5 11v31a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 42V4A2.5 2.5 0 0 1 5 1.5Z"
+          fill="currentColor"
+          fillOpacity={0.05}
+        />
+        {/* folded corner */}
+        <path
+          d="M25 1.5V8.5a2.5 2.5 0 0 0 2.5 2.5h7Z"
+          fill="currentColor"
+          fillOpacity={0.22}
+          stroke="currentColor"
+          strokeOpacity={0.5}
+          strokeLinejoin="round"
+        />
+        {/* text lines at the foot of the sheet */}
+        <rect x="8" y="34" width="14" height="2" rx="1" fill="currentColor" fillOpacity={0.75} />
+        <rect x="8" y="38.5" width="9" height="2" rx="1" fill="currentColor" fillOpacity={0.3} />
+      </svg>
+      <Icon className="relative -mt-2 h-[18px] w-[18px]" strokeWidth={1.75} />
+    </span>
+  );
 }
 
 /* Signature detail: a file extension set as a small mono file tab */
@@ -466,15 +547,15 @@ export default function HomePage() {
                   href={tool.href}
                   className={`${cardBase} group flex flex-col p-4 hover:border-slate-300 hover:bg-slate-50/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D63F33]/30`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-slate-500 group-hover:text-[#181A20] transition-colors" strokeWidth={1.5} />
+                  <div className="flex items-start justify-between gap-2">
+                    <FileIcon icon={Icon} kind={kindOf(tool.categories)} />
                     {tool.badge && (
                       <span className="text-xs text-slate-500">
                         {tool.badge.charAt(0).toUpperCase() + tool.badge.slice(1).toLowerCase()}
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-4 text-sm font-medium text-[#181A20]">
+                  <h2 className="mt-3 text-sm font-medium text-[#181A20]">
                     {tool.title}
                   </h2>
                   <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-slate-600">
@@ -705,11 +786,11 @@ export default function HomePage() {
             return (
               <div
                 key={studio.id}
-                className={`${cardBase} flex flex-col justify-between p-6`}
+                className={`${cardBase} group flex flex-col justify-between p-6`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Icon className="h-[18px] w-[18px] text-slate-500" strokeWidth={1.5} />
+                  <div className="flex items-start justify-between gap-2">
+                    <FileIcon icon={Icon} kind={studio.kind} />
                     <span className="font-mono text-xs text-slate-500">{studio.meta}</span>
                   </div>
                   <h3 className="mt-4 text-base font-medium text-[#181A20]">
