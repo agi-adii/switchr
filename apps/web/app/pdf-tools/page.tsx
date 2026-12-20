@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatFileSize } from "@/lib/registry";
+import { downloadBlob } from "@/lib/utils";
 import { saveHistoryItem } from "@/lib/history-store";
 
 function parsePageRange(input: string, totalPages: number): number[] {
@@ -375,14 +376,7 @@ export default function PdfToolsPage() {
     const ext = pdfOutputFormat === "jpeg" ? "jpg" : pdfOutputFormat;
     const baseName = pdfFile ? pdfFile.name.replace(/\.[^/.]+$/, "") : "document";
     const filename = `${baseName}-page-${page.pageNumber}.${ext}`;
-    const url = URL.createObjectURL(page.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(page.blob, filename);
     toast.success(`Downloaded Page ${page.pageNumber}`);
   };
 
@@ -394,14 +388,7 @@ export default function PdfToolsPage() {
     try {
       const baseName = pdfFile.name.replace(/\.[^/.]+$/, "");
       const zipBlob = await createImagesZip(convertedPages, baseName, pdfOutputFormat);
-      const url = URL.createObjectURL(zipBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${baseName}-images.zip`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(zipBlob, `${baseName}-images.zip`);
       toast.success("ZIP archive downloaded!", { id: toastId });
     } catch (err: any) {
       console.error(err);

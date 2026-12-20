@@ -18,6 +18,7 @@ import { DownloadCloud, Play, Trash2, Layers, CheckCircle2 } from "lucide-react"
 import { useState } from "react";
 import { toast } from "sonner";
 import JSZip from "jszip";
+import { downloadBlob } from "@/lib/utils";
 
 export function BatchActions() {
   const { files, clearAll, updateFile, setAllTargetFormats } = useConversionStore();
@@ -199,25 +200,29 @@ export function BatchActions() {
     try {
       const zip = new JSZip();
 
+      // Assign unique entry names up front: e.g. "photo.png" and "photo.jpg" both converted to
+      // WEBP would otherwise collide and JSZip would silently keep only one of them.
+      const usedNames = new Set<string>();
+      const entries = completedFiles.map((f) => {
+        const baseName = f.fileName.substring(0, f.fileName.lastIndexOf(".")) || f.fileName;
+        let newName = `switchr-${baseName}.${f.toFormat}`;
+        for (let n = 2; usedNames.has(newName.toLowerCase()); n++) {
+          newName = `switchr-${baseName} (${n}).${f.toFormat}`;
+        }
+        usedNames.add(newName.toLowerCase());
+        return { file: f, name: newName };
+      });
+
       await Promise.all(
-        completedFiles.map(async (f) => {
-          const response = await fetch(f.outputUrl!);
-          const blob = await response.blob();
-          const baseName = f.fileName.substring(0, f.fileName.lastIndexOf(".")) || f.fileName;
-          const newName = `switchr-${baseName}.${f.toFormat}`;
-          zip.file(newName, blob);
+        entries.map(async ({ file, name }) => {
+          const response = await fetch(file.outputUrl!);
+          if (!response.ok) throw new Error(`Could not read ${file.fileName}`);
+          zip.file(name, await response.blob());
         })
       );
 
       const zipBlob = await zip.generateAsync({ type: "blob" });
-      const zipUrl = URL.createObjectURL(zipBlob);
-
-      const a = document.createElement("a");
-      a.href = zipUrl;
-      a.download = `switchr-batch-${Date.now()}.zip`;
-      a.click();
-
-      URL.revokeObjectURL(zipUrl);
+      downloadBlob(zipBlob, `switchr-batch-${Date.now()}.zip`);
       toast.success("Batch ZIP downloaded successfully!", { id: toastId });
     } catch (err) {
       toast.error("Failed to generate ZIP archive", { id: toastId });

@@ -326,9 +326,9 @@ async function startTransferJob(
         isLocalLan: false,
       });
 
-      if (totalUploadChunks > 1) {
-        initPromise = triggerInit();
-      }
+      // Always register the transfer as "uploading" right away: the QR is already on screen,
+      // and without metadata a phone that scans before the upload finishes gets "link expired".
+      initPromise = triggerInit();
     }
 
     let lastProgressUpdate = 0;
@@ -348,7 +348,10 @@ async function startTransferJob(
       setTransferJob(cacheKey, { progress: pct });
     };
 
-    if (totalUploadChunks === 1) {
+    // Single-request fast path (upload + finalize together) is only safe when init has already
+    // completed (localhost). Otherwise a late init could overwrite "ready" back to "uploading",
+    // so fall through to the upload-then-finalize path, which awaits init before finalizing.
+    if (totalUploadChunks === 1 && isLocalhost) {
       const qs = new URLSearchParams({
         mode: "chunk",
         id: transferId,

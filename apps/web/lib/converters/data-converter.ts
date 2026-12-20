@@ -275,7 +275,7 @@ export function xmlToJson(xmlStr: string): any {
 export function jsonToTsv(jsonStr: string): string {
   let data: any;
   try {
-    data = JSON.parse(jsonStr);
+    data = JSON.parse(jsonStr.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("Invalid JSON format. Please provide valid JSON.");
   }
@@ -313,7 +313,7 @@ export function jsonToTsv(jsonStr: string): string {
 export function jsonToSql(jsonStr: string, tableName = "records"): string {
   let data: any;
   try {
-    data = JSON.parse(jsonStr);
+    data = JSON.parse(jsonStr.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("Invalid JSON format. Please provide valid JSON.");
   }
@@ -350,7 +350,7 @@ export function jsonToSql(jsonStr: string, tableName = "records"): string {
 export function jsonToHtmlTable(jsonStr: string, title = "SwitchRX Data Export"): string {
   let data: any;
   try {
-    data = JSON.parse(jsonStr);
+    data = JSON.parse(jsonStr.replace(/^\uFEFF/, ""));
   } catch {
     throw new Error("Invalid JSON format. Please provide valid JSON.");
   }

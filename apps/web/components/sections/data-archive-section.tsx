@@ -7,6 +7,7 @@ import { FileCode, Archive, Download, Eye, FilePlus2, Trash2 } from "lucide-reac
 import { toast } from "sonner";
 import { formatFileSize } from "@/lib/registry";
 import { GlassPillTabs } from "@/components/ui/glass-pill-tabs";
+import { downloadBlob } from "@/lib/utils";
 
 export function DataArchiveSection() {
   const [activeTab, setActiveTab] = useState<"data" | "archive">("data");
@@ -28,7 +29,15 @@ export function DataArchiveSection() {
       let result = "";
       if (inputFormat === "json" && outputFormat === "csv") {
         result = jsonToCsv(dataInput);
-        setPreviewRows(JSON.parse(dataInput));
+        const parsedJson = JSON.parse(dataInput.replace(/^\uFEFF/, ""));
+        // Preview must always be an array: a bare object or `null` would break `.length`/`.map`
+        setPreviewRows(
+          Array.isArray(parsedJson)
+            ? parsedJson
+            : parsedJson && typeof parsedJson === "object"
+            ? [parsedJson]
+            : []
+        );
       } else if (inputFormat === "csv" && outputFormat === "json") {
         const parsed = csvToJson(dataInput);
         result = JSON.stringify(parsed, null, 2);
@@ -39,7 +48,7 @@ export function DataArchiveSection() {
       } else if (inputFormat === "xml" && outputFormat === "json") {
         const parsed = xmlToJson(dataInput);
         result = JSON.stringify(parsed, null, 2);
-        setPreviewRows(Array.isArray(parsed) ? parsed : [parsed]);
+        setPreviewRows(Array.isArray(parsed) ? parsed : parsed ? [parsed] : []);
       } else {
         result = dataInput;
       }
@@ -54,13 +63,7 @@ export function DataArchiveSection() {
   const handleDownloadData = () => {
     if (!dataOutput) return;
     const mime = outputFormat === "json" ? "application/json" : outputFormat === "csv" ? "text/csv" : "application/xml";
-    const blob = new Blob([dataOutput], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `switchr-data.${outputFormat}`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([dataOutput], { type: mime }), `switchr-data.${outputFormat}`);
   };
 
   const handleCreateZip = async () => {
@@ -71,13 +74,7 @@ export function DataArchiveSection() {
     try {
       const items = zipFiles.map((f) => ({ name: f.name, file: f }));
       const zipBlob = await createZip(items);
-      const url = URL.createObjectURL(zipBlob);
-
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${zipName.trim() || "archive"}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(zipBlob, `${zipName.trim() || "archive"}.zip`);
 
       toast.success("ZIP archive created and downloaded!", { id: toastId });
     } catch (err: any) {

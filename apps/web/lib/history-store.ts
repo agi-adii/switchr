@@ -16,7 +16,9 @@ export function getHistory(): HistoryItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    // Guard against corrupted/foreign values: spreading a non-array would throw on save
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -49,7 +51,11 @@ export function deleteHistoryItem(id: string): void {
   if (typeof window === "undefined") return;
   const current = getHistory();
   const updated = current.filter((item) => item.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch (e) {
+    console.warn("Local storage full or disabled", e);
+  }
 }
 
 export function clearHistory(): void {

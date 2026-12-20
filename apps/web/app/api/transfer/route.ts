@@ -304,7 +304,9 @@ async function handleLegacyMultipartUpload(request: NextRequest) {
   if (chunkBytes.byteLength === 0) {
     return NextResponse.json({ error: "Empty file payload." }, { status: 400 });
   }
-  if (chunkBytes.byteLength > UPLOAD_CHUNK_BYTES + 4096) {
+  // Legacy chunks are stored as a single cache entry, so they must fit the per-item cache
+  // limit (CACHE_CHUNK_BYTES), not the larger multi-subchunk upload size.
+  if (chunkBytes.byteLength > CACHE_CHUNK_BYTES) {
     return NextResponse.json(
       { error: "Chunk size exceeds maximum allowed limit." },
       { status: 413 }

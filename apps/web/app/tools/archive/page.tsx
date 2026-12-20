@@ -10,6 +10,7 @@ import { createZip, extractZip, ZipEntry } from "@/lib/converters/archive-tools"
 import { Archive, Download, FilePlus2, Trash2, FolderOpen, FileCheck } from "lucide-react";
 import { toast } from "sonner";
 import { formatFileSize } from "@/lib/registry";
+import { downloadBlob } from "@/lib/utils";
 
 
 const ARCHIVE_HOW_TO_STEPS = [
@@ -99,13 +100,7 @@ export default function ArchiveToolsPage() {
     try {
       const items = zipFiles.map((f) => ({ name: f.name, file: f }));
       const zipBlob = await createZip(items);
-      const url = URL.createObjectURL(zipBlob);
-
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${zipName.trim() || "switchr-archive"}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(zipBlob, `${zipName.trim() || "switchr-archive"}.zip`);
 
       toast.success("ZIP archive created and downloaded!", { id: toastId });
     } catch (err: any) {
@@ -137,12 +132,7 @@ export default function ArchiveToolsPage() {
   };
 
   const handleDownloadSingle = (entry: ZipEntry) => {
-    const url = URL.createObjectURL(entry.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = entry.name;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(entry.blob, entry.name.split("/").pop() || entry.name);
   };
 
   return (

@@ -18,6 +18,7 @@ import {
 import { FileCode, Download, Eye, UploadCloud, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { saveHistoryItem } from "@/lib/history-store";
+import { downloadBlob } from "@/lib/utils";
 
 
 const DATA_HOW_TO_STEPS = [
@@ -111,6 +112,8 @@ export default function DataConverterPage() {
     try {
       let result = "";
       let parsedPreview: any[] = [];
+      // Strip a UTF-8 BOM (common in files saved on Windows) before raw JSON.parse calls
+      const jsonText = inputText.replace(/^\uFEFF/, "");
 
       const toPreviewArray = (val: any): any[] => {
         if (Array.isArray(val)) return val;
@@ -120,7 +123,7 @@ export default function DataConverterPage() {
 
       const normalizeInputToRows = (): any[] => {
         if (activeTab === "json") {
-          return toPreviewArray(JSON.parse(inputText));
+          return toPreviewArray(JSON.parse(jsonText));
         }
         if (activeTab === "csv") {
           return toPreviewArray(csvToJson(inputText));
@@ -148,10 +151,10 @@ export default function DataConverterPage() {
         parsedPreview = rows;
       } else if (activeTab === "json" && targetFormat === "csv") {
         result = jsonToCsv(inputText);
-        parsedPreview = toPreviewArray(JSON.parse(inputText));
+        parsedPreview = toPreviewArray(JSON.parse(jsonText));
       } else if (activeTab === "json" && targetFormat === "xml") {
         result = jsonToXml(inputText);
-        parsedPreview = toPreviewArray(JSON.parse(inputText));
+        parsedPreview = toPreviewArray(JSON.parse(jsonText));
       } else if (activeTab === "csv" && targetFormat === "json") {
         const parsed = csvToJson(inputText);
         result = JSON.stringify(parsed, null, 2);
@@ -208,13 +211,7 @@ export default function DataConverterPage() {
       html: "text/html",
     };
     const mime = mimeMap[targetFormat] || "text/plain";
-    const blob = new Blob([outputText], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `switchr-data.${targetFormat}`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([outputText], { type: mime }), `switchr-data.${targetFormat}`);
   };
 
   return (
