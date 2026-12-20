@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X, ArrowRight } from "lucide-react";
 import { TOOLS_CATALOG } from "@/lib/tools-catalog";
@@ -23,6 +23,7 @@ const SEARCH_ENTRIES = TOOLS_CATALOG.map((t) => ({
 export function SearchPalette({ isOpen, onClose }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -49,7 +50,24 @@ export function SearchPalette({ isOpen, onClose }: Props) {
   const handleSelect = (href: string) => {
     onClose();
     setQuery("");
+    setActiveIndex(0);
     router.push(href);
+  };
+
+  const safeIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1));
+
+  const handleInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (filtered.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((safeIndex + 1) % filtered.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((safeIndex - 1 + filtered.length) % filtered.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      handleSelect(filtered[safeIndex].href);
+    }
   };
 
   return (
@@ -68,7 +86,12 @@ export function SearchPalette({ isOpen, onClose }: Props) {
             type="text"
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
+            onKeyDown={handleInputKeyDown}
+            aria-label="Search tools"
             placeholder="Search tools... (e.g. Merge PDF, HEIC to JPG, AI Enhancer, MP4, JSON)"
             className="w-full bg-transparent text-sm font-medium text-[#181A20] focus:outline-none placeholder:text-slate-400"
           />
@@ -85,14 +108,18 @@ export function SearchPalette({ isOpen, onClose }: Props) {
         {/* Results List */}
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {filtered.length > 0 ? (
-            filtered.map((item) => {
+            filtered.map((item, index) => {
               const Icon = item.icon;
+              const isActive = index === safeIndex;
               return (
                 <button
                   type="button"
                   key={item.id}
                   onClick={() => handleSelect(item.href)}
-                  className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 text-left transition-colors group cursor-pointer"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  ref={isActive ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                  aria-current={isActive ? "true" : undefined}
+                  className={`w-full flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 text-left transition-colors group cursor-pointer ${isActive ? "bg-slate-50" : ""}`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -134,6 +161,10 @@ export function SearchPalette({ isOpen, onClose }: Props) {
               ESC
             </span>
             <span>to close</span>
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono">
+              ↵
+            </span>
+            <span className="hidden sm:inline">to open</span>
           </div>
           <span>{TOOLS_CATALOG.length} client-side tools available</span>
         </div>

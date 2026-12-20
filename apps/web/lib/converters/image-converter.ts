@@ -61,6 +61,45 @@ export async function getImageMetadata(file: File): Promise<ImageMetadata> {
   });
 }
 
+/** Encode RGBA pixels as an uncompressed 24-bit bottom-up BMP (BITMAPINFOHEADER). */
+function encodeBmp(imageData: ImageData): Blob {
+  const { width, height, data } = imageData;
+  const rowSize = Math.ceil((width * 3) / 4) * 4; // rows are padded to 4-byte boundaries
+  const pixelBytes = rowSize * height;
+  const fileSize = 54 + pixelBytes;
+  const buffer = new ArrayBuffer(fileSize);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  // BITMAPFILEHEADER
+  bytes[0] = 0x42; // 'B'
+  bytes[1] = 0x4d; // 'M'
+  view.setUint32(2, fileSize, true);
+  view.setUint32(10, 54, true); // pixel data offset
+  // BITMAPINFOHEADER
+  view.setUint32(14, 40, true);
+  view.setInt32(18, width, true);
+  view.setInt32(22, height, true); // positive = bottom-up rows
+  view.setUint16(26, 1, true); // planes
+  view.setUint16(28, 24, true); // bits per pixel
+  view.setUint32(30, 0, true); // BI_RGB (uncompressed)
+  view.setUint32(34, pixelBytes, true);
+  view.setInt32(38, 2835, true); // 72 DPI
+  view.setInt32(42, 2835, true);
+
+  for (let y = 0; y < height; y++) {
+    const srcRow = (height - 1 - y) * width * 4;
+    let dst = 54 + y * rowSize;
+    for (let x = 0; x < width; x++) {
+      const src = srcRow + x * 4;
+      bytes[dst++] = data[src + 2]; // B
+      bytes[dst++] = data[src + 1]; // G
+      bytes[dst++] = data[src]; // R
+    }
+  }
+  return new Blob([buffer], { type: "image/bmp" });
+}
+
 function parseSvgIntrinsicDimensions(svgText: string): { width: number; height: number } | null {
   const viewBoxMatch = svgText.match(/viewBox\s*=\s*["']([^"']+)["']/i);
   const widthMatch = svgText.match(/\bwidth\s*=\s*["']([0-9.]+)(px|pt)?["']/i);
@@ -285,6 +324,22 @@ export async function convertImage(
           return;
         }
 
+        // Browsers cannot encode BMP via canvas.toBlob (they silently fall back to PNG),
+        // so write a standard 24-bit BMP file from the pixel data ourselves.
+        if (formatNormalized === "bmp") {
+          const bmpBlob = encodeBmp(ctx.getImageData(0, 0, targetWidth, targetHeight));
+          URL.revokeObjectURL(objectUrl);
+          if (onProgress) onProgress(1.0);
+          resolve({
+            blob: bmpBlob,
+            url: URL.createObjectURL(bmpBlob),
+            newSize: bmpBlob.size,
+            width: targetWidth,
+            height: targetHeight,
+          });
+          return;
+        }
+
         if (formatNormalized === "gif") {
           import("gifenc")
             .then(({ GIFEncoder, quantize, applyPalette }) => {
@@ -318,6 +373,16 @@ export async function convertImage(
             URL.revokeObjectURL(objectUrl);
             if (!blob) {
               reject(new Error(`Failed to encode image to ${options.toFormat}`));
+              return;
+            }
+            // toBlob silently falls back to PNG for formats the browser cannot encode
+            // (e.g. AVIF in most browsers). Never hand out a mislabeled file.
+            if (blob.type && blob.type !== mimeType) {
+              reject(
+                new Error(
+                  `Your browser cannot create ${options.toFormat.toUpperCase()} images. Please choose another format.`
+                )
+              );
               return;
             }
 

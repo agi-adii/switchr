@@ -1,6 +1,10 @@
 import jsPDF from "jspdf";
 import { renderStyledDocumentToPdf } from "./unicode-pdf-renderer";
 
+// Note on jsPDF addImage(..., "FAST"): this is lossless Flate (zip) compression of the
+// embedded pixel stream. It never changes pixels; "NONE" stores raw RGB and made a
+// 2-page PDF balloon to ~11 MB. JPEG data is embedded as-is either way.
+
 export interface ImagesToPdfOptions {
   orientation?: "portrait" | "landscape" | "auto";
   pageSize?: "original" | "a4";
@@ -146,7 +150,7 @@ export async function imagesToPdf(
                 renderWidth,
                 renderHeight,
                 undefined,
-                "NONE"
+                "FAST"
               );
               embeddedOriginalJpeg = true;
             } catch {
@@ -190,7 +194,7 @@ export async function imagesToPdf(
               renderWidth,
               renderHeight,
               undefined,
-              "NONE"
+              "FAST"
             );
 
             canvas.width = 0;
@@ -513,10 +517,10 @@ export async function protectPdf(
           userPermissions: permissionsList,
         },
       });
-      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "FAST");
     } else if (pdf) {
       pdf.addPage([ptWidth, ptHeight], orientation);
-      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "FAST");
     }
 
     // Release canvas memory
@@ -629,10 +633,10 @@ export async function unlockPdf(
         unit: "pt",
         format: [ptWidth, ptHeight],
       });
-      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "FAST");
     } else if (pdf) {
       pdf.addPage([ptWidth, ptHeight], orientation);
-      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "NONE");
+      pdf.addImage(imgData, "PNG", 0, 0, ptWidth, ptHeight, undefined, "FAST");
     }
 
     // Free canvas backing buffer to prevent memory leaks on large multi-page PDFs

@@ -65,6 +65,22 @@ export const loadFfmpeg = async (): Promise<FFmpeg> => {
 
 const AUDIO_ONLY_TARGETS = new Set(["mp3", "wav", "aac", "ogg", "flac", "m4a"]);
 
+// libvorbis rejects fixed bitrates it cannot reach for the input layout (e.g. 320k on a
+// mono 44.1 kHz track fails with "encoder setup failed"). Quality-based VBR works for
+// any channel count, so map the requested bitrate to the closest -q:a level.
+const vorbisQuality = (bitrate?: string): string => {
+  const kbps = parseInt(bitrate || "320", 10) || 320;
+  if (kbps >= 320) return "9";
+  if (kbps >= 256) return "8";
+  if (kbps >= 224) return "7";
+  if (kbps >= 192) return "6";
+  if (kbps >= 160) return "5";
+  if (kbps >= 128) return "4";
+  if (kbps >= 112) return "3";
+  if (kbps >= 96) return "2";
+  return "1";
+};
+
 export const convertFile = async (
   ffmpegInstance: FFmpeg,
   file: File,
@@ -100,7 +116,7 @@ export const convertFile = async (
       } else if (fmt === "aac" || fmt === "m4a") {
         args.push("-c:a", "aac", "-b:a", options.audioBitrate || "320k");
       } else if (fmt === "ogg") {
-        args.push("-c:a", "libvorbis", "-b:a", options.audioBitrate || "320k");
+        args.push("-c:a", "libvorbis", "-q:a", vorbisQuality(options.audioBitrate));
       } else if (fmt === "flac") {
         args.push("-c:a", "flac");
       } else if (fmt === "wav") {
@@ -145,7 +161,7 @@ export const convertFile = async (
         options.audioBitrate || "320k"
       );
     } else if (fmt === "webm") {
-      args.push("-c:v", "libvpx", "-crf", "10", "-b:v", "8M", "-c:a", "libvorbis", "-b:a", "320k");
+      args.push("-c:v", "libvpx", "-crf", "10", "-b:v", "8M", "-c:a", "libvorbis", "-q:a", vorbisQuality(options.audioBitrate));
     } else if (fmt === "gif") {
       args.push(
         "-vf",

@@ -2225,7 +2225,7 @@ export function renderVisualSlideToJsPdf(pdf: jsPDF, slide: VisualSlide) {
       }
     } else if (el.kind === "image" && el.pdfFormat) {
       try {
-        pdf.addImage(el.dataUrl, el.pdfFormat, x, y, w, h, undefined, "NONE");
+        pdf.addImage(el.dataUrl, el.pdfFormat, x, y, w, h, undefined, "FAST");
       } catch {
         // skip invalid image
       }
