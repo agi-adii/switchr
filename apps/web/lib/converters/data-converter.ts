@@ -347,7 +347,7 @@ export function jsonToSql(jsonStr: string, tableName = "records"): string {
   return `INSERT INTO ${safeIdent(tableName)} (${colList})\nVALUES\n${valueTuples.join(",\n")};`;
 }
 
-export function jsonToHtmlTable(jsonStr: string, title = "SwitchRX Data Export"): string {
+export function jsonToHtmlTable(jsonStr: string, title = "Data export"): string {
   let data: any;
   try {
     data = JSON.parse(jsonStr.replace(/^\uFEFF/, ""));

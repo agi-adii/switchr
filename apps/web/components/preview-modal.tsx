@@ -1,168 +1,124 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, Eye, Download, FileText, Music, Video, Image as ImageIcon } from "lucide-react";
-import { formatFileSize } from "@/lib/registry";
+import { useEffect, useState } from "react";
+import { Modal } from "@/components/ui/modal";
+import { extensionOf, kindOfFile } from "@/lib/file-types";
 
-interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  fileName: string;
-  fileUrl: string;
-  format: string;
-  fileSize?: number;
-  file?: File;
+const TEXT = /^(txt|md|json|csv|tsv|sql|xml|html)$/;
+const MAX_ROWS = 50;
+
+type Table = { columns: string[]; rows: Record<string, unknown>[]; total: number };
+type Preview = { type: "media"; url: string } | { type: "text"; text: string; cut: boolean } | ({ type: "table" } & Table);
+
+function toTable(value: unknown): Table | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const rows = value.slice(0, MAX_ROWS);
+  if (!rows.every((row) => row && typeof row === "object" && !Array.isArray(row))) return null;
+  return { columns: [...new Set(rows.flatMap((row) => Object.keys(row)))], rows, total: value.length };
 }
 
-export function PreviewModal({ isOpen, onClose, fileName, fileUrl, format, fileSize, file }: Props) {
-  const [textContent, setTextContent] = useState<string>("");
-  const [loadingText, setLoadingText] = useState(false);
-
-  const fmt = format.toLowerCase();
-  const isImage = ["jpg", "jpeg", "png", "webp", "avif", "gif", "svg", "bmp", "ico"].includes(fmt);
-  const isAudio = ["mp3", "wav", "ogg", "aac", "flac", "m4a"].includes(fmt);
-  const isVideo = ["mp4", "webm", "mov", "mkv"].includes(fmt);
-  const isTextData = ["txt", "json", "csv", "tsv", "sql", "xml", "html"].includes(fmt);
-  const isPdf = fmt === "pdf";
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
-    if (isOpen && isTextData && (file || fileUrl)) {
-      setLoadingText(true);
-      if (file) {
-        file.text()
-          .then((t) => setTextContent(t.slice(0, 5000))) // slice first 5000 chars
-          .catch(() => setTextContent("Error reading file text"))
-          .finally(() => setLoadingText(false));
-      } else if (fileUrl) {
-        fetch(fileUrl)
-          .then((r) => r.text())
-          .then((t) => setTextContent(t.slice(0, 5000)))
-          .catch(() => setTextContent("Error fetching text content"))
-          .finally(() => setLoadingText(false));
-      }
+async function readText(blob: Blob, ext: string): Promise<Preview> {
+  if (blob.size < 5 * 1024 * 1024 && (ext === "csv" || ext === "json")) {
+    try {
+      const text = await blob.text();
+      const { csvToJson } = await import("@/lib/converters/data-converter");
+      const table = toTable(ext === "csv" ? csvToJson(text) : JSON.parse(text));
+      if (table) return { type: "table", ...table };
+    } catch {
+      // Not a simple list of records, so show it as text below.
     }
-  }, [isOpen, isTextData, file, fileUrl]);
+  }
+  const limit = 20_000;
+  return { type: "text", text: await blob.slice(0, limit).text(), cut: blob.size > limit };
+}
 
-  if (!isOpen) return null;
+const cell = (value: unknown) =>
+  value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+
+export function PreviewModal({ name, blob, onClose }: { name: string; blob: Blob; onClose: () => void }) {
+  const [preview, setPreview] = useState<Preview>();
+  const ext = extensionOf(name);
+  const kind = kindOfFile(name);
+
+  useEffect(() => {
+    let url = "";
+    let current = true;
+    void (async () => {
+      let next: Preview;
+      if (TEXT.test(ext)) {
+        next = await readText(blob, ext);
+      } else {
+        url = URL.createObjectURL(blob);
+        next = { type: "media", url };
+      }
+      if (current) setPreview(next);
+    })();
+    return () => {
+      current = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [blob, ext]);
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-2xl max-h-[85vh] flex flex-col bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/40">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                {isImage && <ImageIcon className="w-5 h-5" />}
-                {isAudio && <Music className="w-5 h-5" />}
-                {isVideo && <Video className="w-5 h-5" />}
-                {isTextData && <FileText className="w-5 h-5" />}
-                {!isImage && !isAudio && !isVideo && !isTextData && <Eye className="w-5 h-5" />}
-              </div>
-              <div className="min-w-0">
-                <h3 className="font-semibold text-sm truncate">{fileName}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {fmt.toUpperCase()} {fileSize ? `• ${formatFileSize(fileSize)}` : ""}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <a
-                href={fileUrl}
-                download={fileName}
-                className="flex items-center gap-1.5 py-1.5 px-3 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold rounded-lg transition-colors shadow-sm"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download
-              </a>
-              <button
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+    <Modal title={name} onClose={onClose} className="max-w-4xl">
+      <div className="flex min-h-60 items-center justify-center">
+        {!preview && <p className="text-sm text-muted-foreground">Opening…</p>}
+
+        {preview?.type === "media" &&
+          (kind === "image" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview.url} alt={name} className="max-h-[70dvh] max-w-full rounded-control object-contain" />
+          ) : kind === "video" ? (
+            <video controls playsInline src={preview.url} className="max-h-[70dvh] max-w-full rounded-control" />
+          ) : kind === "audio" ? (
+            <audio controls src={preview.url} className="w-full" />
+          ) : (
+            <iframe src={preview.url} title={name} className="h-[70dvh] w-full rounded-control border border-border" />
+          ))}
+
+        {preview?.type === "text" && (
+          <div className="w-full self-start">
+            <pre className="max-h-[70dvh] overflow-auto whitespace-pre-wrap break-words rounded-control bg-muted p-4 font-mono text-sm">
+              {preview.text}
+            </pre>
+            {preview.cut && <p className="mt-2 text-sm text-muted-foreground">Only the start of the file is shown.</p>}
           </div>
+        )}
 
-          {/* Content Body */}
-          <div className="flex-1 p-6 overflow-auto flex items-center justify-center min-h-[300px] bg-background">
-            {isImage && (
-              <div className="flex flex-col items-center justify-center w-full h-full">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={fileUrl}
-                  alt={fileName}
-                  className="max-h-[55vh] max-w-full rounded-lg object-contain shadow-sm border border-border"
-                />
-              </div>
-            )}
-
-            {isAudio && (
-              <div className="w-full max-w-md flex flex-col items-center gap-6 p-6 rounded-xl border border-border bg-muted/30">
-                <div className="w-20 h-20 rounded-full bg-primary/10 text-primary flex items-center justify-center animate-pulse">
-                  <Music className="w-10 h-10" />
-                </div>
-                <div className="text-center">
-                  <h4 className="font-semibold text-sm">{fileName}</h4>
-                  <p className="text-xs text-muted-foreground mt-1">Ready to play</p>
-                </div>
-                <audio controls src={fileUrl} className="w-full" autoPlay={false} />
-              </div>
-            )}
-
-            {isVideo && (
-              <div className="w-full flex justify-center">
-                <video controls src={fileUrl} className="max-h-[55vh] max-w-full rounded-lg shadow-sm border border-border" />
-              </div>
-            )}
-
-            {isPdf && (
-              <div className="w-full h-[55vh] rounded-lg border border-border overflow-hidden">
-                <iframe src={fileUrl} className="w-full h-full" title={fileName} />
-              </div>
-            )}
-
-            {isTextData && (
-              <div className="w-full h-full">
-                {loadingText ? (
-                  <p className="text-sm text-muted-foreground text-center">Loading text preview...</p>
-                ) : (
-                  <pre className="p-4 bg-muted/40 rounded-xl border border-border text-xs font-mono overflow-auto max-h-[55vh] whitespace-pre-wrap">
-                    {textContent || "(Empty file)"}
-                  </pre>
-                )}
-              </div>
-            )}
-
-            {!isImage && !isAudio && !isVideo && !isTextData && !isPdf && (
-              <div className="text-center space-y-2">
-                <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
-                  <Eye className="w-6 h-6" />
-                </div>
-                <h4 className="font-medium text-sm">Preview unavailable for this format</h4>
-                <p className="text-xs text-muted-foreground max-w-xs">
-                  Your converted file has been safely generated. Click download above to save it.
-                </p>
-              </div>
+        {preview?.type === "table" && (
+          <div className="w-full self-start">
+            <div className="max-h-[70dvh] overflow-auto rounded-control border border-border" tabIndex={0} role="region" aria-label="Table preview">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-muted">
+                  <tr>
+                    {preview.columns.map((column) => (
+                      <th key={column} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
+                        {column}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.rows.map((row, i) => (
+                    <tr key={i} className="border-t border-border">
+                      {preview.columns.map((column) => (
+                        <td key={column} className="max-w-xs truncate px-3 py-2">
+                          {cell(row[column])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {preview.total > MAX_ROWS && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Showing the first {MAX_ROWS} of {preview.total} rows.
+              </p>
             )}
           </div>
-        </motion.div>
+        )}
       </div>
-    </AnimatePresence>
+    </Modal>
   );
 }

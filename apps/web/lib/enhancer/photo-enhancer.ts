@@ -10,6 +10,7 @@
  * 7. Real-ESRGAN Neural Super-resolution upscaling (2x / 4x) powered by ONNX Runtime & WebGPU
  */
 
+import { ToolError, isCancelled } from "@/lib/tool-errors";
 import { realEsrganUpscale } from "./real-esrgan";
 
 export { realEsrganUpscale } from "./real-esrgan";
@@ -746,6 +747,12 @@ export async function decodeHeicBlob(blob: Blob, quality = 0.98): Promise<Blob> 
 }
 
 /**
+ * Largest photo that can be enlarged. The AI step always works at 4x and keeps four
+ * numbers per finished pixel, so 4 megapixels already need about 1 GB.
+ */
+export const MAX_UPSCALE_PIXELS = 4_000_000;
+
+/**
  * Full enhancement pipeline execution
  */
 export async function enhanceImageFile(
@@ -754,7 +761,6 @@ export async function enhanceImageFile(
   onProgress?: (p: number, statusText?: string) => void
 ): Promise<{
   blob: Blob;
-  dataUrl: string;
   width: number;
   height: number;
   originalWidth: number;
@@ -812,8 +818,13 @@ export async function enhanceImageFile(
           if (onProgress) onProgress(0.4 + p * 0.5, text || "AI Neural Super-Resolution...");
         });
       } catch (err) {
-        console.warn("Real-ESRGAN failed, falling back to bicubic/acuity upscaler:", err);
-        finalCanvas = upscaleCanvas(canvas, targetScale);
+        if (isCancelled(err)) throw err;
+        // Say so instead of passing off plain resizing as AI output.
+        console.error("AI upscaling failed:", err);
+        throw new ToolError(
+          "unsupported",
+          "AI enlarging couldn't run on this device. Choose Quick under How to enlarge, or try a smaller photo."
+        );
       }
     } else {
       if (onProgress) onProgress(0.65, "Applying high-acuity upscaler...");
@@ -836,14 +847,12 @@ export async function enhanceImageFile(
     );
   });
 
-  const dataUrl = finalCanvas.toDataURL(mimeType, encodeQuality);
   const histogram = computeImageHistogram(enhancedData);
 
   if (onProgress) onProgress(1.0, "Ready");
 
   return {
     blob: finalBlob,
-    dataUrl,
     width: finalCanvas.width,
     height: finalCanvas.height,
     originalWidth,

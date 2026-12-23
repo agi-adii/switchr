@@ -1,24 +1,11 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import QRCode from "qrcode";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  QrCode,
-  Smartphone,
-  Copy,
-  Check,
-  Clock,
-  ShieldCheck,
-  Loader2,
-  RefreshCw,
-  AlertCircle,
-  Wifi,
-  CheckCircle2,
-} from "lucide-react";
-import { toast } from "sonner";
-import { formatFileSize } from "@/lib/registry";
+import { Check, CircleAlert, Copy } from "lucide-react";
+import { buttonClass } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { formatSize } from "@/lib/file-types";
 import {
   CACHE_CHUNK_BYTES,
   MAX_TRANSFER_BYTES,
@@ -27,11 +14,9 @@ import {
 } from "@/lib/transfer-constants";
 
 interface Props {
-  isOpen: boolean;
-  onClose: () => void;
   fileName: string;
-  fileUrl: string;
-  fileSize?: number;
+  blob: Blob;
+  onClose: () => void;
 }
 
 interface TransferJob {
@@ -39,7 +24,6 @@ interface TransferJob {
   progress: number;
   qrSrc: string;
   shareUrl: string;
-  actualSize?: number;
   isLocalLan: boolean;
   errorMessage: string;
   expiresAt: number;
@@ -82,6 +66,17 @@ function setTransferJob(key: string, patch: Partial<TransferJob>) {
   notifyListeners();
 }
 
+/** One transfer per result, so closing and reopening the dialog doesn't upload twice. */
+const transferKeys = new WeakMap<Blob, string>();
+function keyFor(blob: Blob): string {
+  let key = transferKeys.get(blob);
+  if (!key) {
+    key = crypto.randomUUID();
+    transferKeys.set(blob, key);
+  }
+  return key;
+}
+
 function getReusableJob(key: string): TransferJob | undefined {
   const job = transferJobs.get(key);
   if (!job) return undefined;
@@ -105,7 +100,7 @@ function generateTransferIdHex(): string {
 
 async function renderQrPng(targetUrl: string): Promise<string> {
   return QRCode.toDataURL(targetUrl, {
-    width: 240,
+    width: 480,
     margin: 2,
     errorCorrectionLevel: "M",
     color: {
@@ -155,11 +150,11 @@ function uploadBinaryChunkOnce(
     };
 
     xhr.onerror = () => {
-      reject(new Error("Network error while uploading file chunk."));
+      reject(new Error("The upload stopped. Check your connection and try again."));
     };
 
     xhr.ontimeout = () => {
-      reject(new Error("Upload timed out while preparing mobile link."));
+      reject(new Error("The upload took too long. Check your connection and try again."));
     };
 
     xhr.send(chunkBlob);
@@ -207,7 +202,7 @@ async function uploadBinaryChunkWithXhr(
     }
   }
 
-  throw lastError ?? new Error("Failed to upload file chunk.");
+  throw lastError ?? new Error("The upload didn't finish. Try again.");
 }
 
 async function postJson<T>(url: string, payload: Record<string, unknown>): Promise<T> {
@@ -225,9 +220,8 @@ async function postJson<T>(url: string, payload: Record<string, unknown>): Promi
 
 async function startTransferJob(
   cacheKey: string,
-  fileUrl: string,
-  fileName: string,
-  initialSize?: number
+  blob: Blob,
+  fileName: string
 ) {
   const runToken = nextRunToken++;
   activeRuns.set(cacheKey, runToken);
@@ -239,7 +233,6 @@ async function startTransferJob(
     progress: 2,
     qrSrc: "",
     shareUrl: "",
-    actualSize: initialSize,
     isLocalLan: false,
     errorMessage: "",
     expiresAt: 0,
@@ -247,22 +240,13 @@ async function startTransferJob(
   notifyListeners();
 
   try {
-    const res = await fetch(fileUrl);
-    if (isStale()) return;
-    if (!res.ok) {
-      throw new Error("Could not read converted file from browser memory.");
-    }
-
-    const blob = await res.blob();
-    if (isStale()) return;
-
     if (blob.size === 0) {
-      throw new Error("Converted file is empty.");
+      throw new Error("This file is empty, so there is nothing to send.");
     }
 
     if (blob.size > MAX_TRANSFER_BYTES) {
       throw new Error(
-        `File is ${formatFileSize(blob.size)}, which exceeds the 25 MB temporary QR transfer limit. Please use Download File directly.`
+        `This file is ${formatSize(blob.size)}. Only files up to 25 MB can be sent to a phone. Download it and send it another way.`
       );
     }
 
@@ -275,7 +259,6 @@ async function startTransferJob(
     setTransferJob(cacheKey, {
       phase: "uploading",
       progress: 4,
-      actualSize: blob.size,
     });
 
     const hostname = window.location.hostname.toLowerCase();
@@ -455,183 +438,90 @@ async function startTransferJob(
     setTransferJob(cacheKey, {
       phase: "error",
       errorMessage:
-        err instanceof Error ? err.message : "Failed to prepare temporary QR transfer.",
+        err instanceof Error ? err.message : "The file couldn't be sent. Check your connection and try again.",
     });
   }
 }
 
-export function QrModal({ isOpen, onClose, fileName, fileUrl, fileSize }: Props) {
+export function QrModal({ fileName, blob, onClose }: Props) {
   const [copied, setCopied] = useState(false);
-
-  const cacheKey = `${fileUrl}::${fileName}`;
-
+  const key = keyFor(blob);
   const job = useSyncExternalStore(
     subscribeTransfers,
-    () => (fileUrl ? transferJobs.get(cacheKey) ?? IDLE_JOB : IDLE_JOB),
-    () => IDLE_JOB
+    () => transferJobs.get(key),
+    () => undefined
   );
+  const begin = () => void startTransferJob(key, blob, fileName);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
+  // Nothing is uploaded until the visitor agrees here.
+  if (!job || !getReusableJob(key)) {
+    return (
+      <Modal title="Send to phone" onClose={onClose}>
+        {job?.phase === "error" ? (
+          <p role="alert" className="mb-4 flex gap-2 rounded-card bg-destructive-surface p-4 text-sm">
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+            {job.errorMessage}
+          </p>
+        ) : (
+          <p>
+            To reach your phone, <strong className="break-all font-semibold">{fileName}</strong> ({formatSize(blob.size)}) has
+            to be uploaded.
+          </p>
+        )}
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+          <li>This is the only feature that sends a file off your device.</li>
+          <li>Anyone who has the link can open the file.</li>
+          <li>The link stops working after 15 minutes.</li>
+        </ul>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} className={buttonClass()}>
+            Cancel
+          </button>
+          <button type="button" onClick={begin} className={buttonClass({ variant: "primary" })}>
+            {job ? "Try again" : "Upload and show code"}
+          </button>
+        </div>
+      </Modal>
+    );
+  }
 
-  useEffect(() => {
-    if (!isOpen || !fileUrl) return;
-    if (!getReusableJob(cacheKey)) {
-      void startTransferJob(cacheKey, fileUrl, fileName, fileSize);
-    }
-  }, [isOpen, cacheKey, fileUrl, fileName, fileSize]);
-
-  if (!isOpen) return null;
-
-  const displaySize = job.actualSize ?? fileSize;
-
-  const handleRetry = () => {
-    transferJobs.delete(cacheKey);
-    void startTransferJob(cacheKey, fileUrl, fileName, fileSize);
-  };
-
-  const handleCopyLink = () => {
-    if (!job.shareUrl) return;
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(job.shareUrl);
-      setCopied(true);
-      toast.success("File download link copied to clipboard!");
-      setTimeout(() => setCopied(false), 2000);
-    }
+  const ready = job.phase === "ready";
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(job.shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-background/80 backdrop-blur-sm overflow-y-auto">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-md max-h-[calc(100vh-1.5rem)] overflow-y-auto my-auto p-5 sm:p-6 bg-card border border-border rounded-2xl shadow-2xl"
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          <div className="flex items-center gap-3 mb-4 pr-8">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-lg leading-none">Scan to Mobile</h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                Download your converted file directly to phone or tablet
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center justify-center p-5 bg-white rounded-xl border border-border/40 shadow-inner my-3 min-h-[228px]">
-            {job.phase === "error" ? (
-              <div className="w-56 flex flex-col items-center text-center gap-3 py-4">
-                <AlertCircle className="w-9 h-9 text-destructive" />
-                <p className="text-xs text-zinc-700 leading-relaxed">{job.errorMessage}</p>
-                <button
-                  type="button"
-                  onClick={handleRetry}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Retry QR Transfer
-                </button>
-              </div>
-            ) : job.qrSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={job.qrSrc}
-                alt="Direct File Download QR Code"
-                className="w-44 h-44 rounded-lg shadow-sm"
-              />
-            ) : (
-              <div className="w-44 h-44 flex flex-col items-center justify-center text-zinc-600 text-xs gap-2.5">
-                <Loader2 className="w-7 h-7 animate-spin text-primary" />
-                <span className="font-medium">Generating QR link...</span>
-              </div>
-            )}
-
-            <span className="text-[11px] font-mono text-zinc-600 mt-3 font-medium truncate max-w-xs">
-              {fileName}
-              {displaySize ? ` • ${formatFileSize(displaySize)}` : ""}
-            </span>
-
-            {job.phase === "uploading" && job.qrSrc && (
-              <div className="w-full max-w-[240px] mt-2.5 flex flex-col items-center gap-1.5">
-                <div className="w-full h-1.5 rounded-full bg-zinc-200 overflow-hidden">
-                  <div
-                    className="h-full bg-primary transition-all duration-150"
-                    style={{ width: `${job.progress}%` }}
-                  />
-                </div>
-                <span className="text-[11px] text-zinc-600 font-medium">
-                  Syncing file... {job.progress}% • Ready to scan now
-                </span>
-              </div>
-            )}
-
-            {job.phase === "ready" && (
-              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">
-                <CheckCircle2 className="w-3 h-3 shrink-0" />
-                Ready for instant download
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2 mt-3 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-primary shrink-0" />
-              <span>Scan to open or save your converted file directly</span>
-            </div>
-            {job.isLocalLan && (
-              <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                <Wifi className="w-4 h-4 shrink-0" />
-                <span>Make sure your phone is connected to the same Wi-Fi</span>
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>Expires automatically in 15 minutes for privacy</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-green-500 shrink-0" />
-              <span>100% free • Direct file link • No app installation needed</span>
-            </div>
-          </div>
-
-          <div className="mt-5 flex gap-2">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              disabled={!job.shareUrl}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-muted hover:bg-muted/80 text-foreground text-xs font-semibold rounded-lg transition-colors border border-border disabled:opacity-50 cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? "Copied Link" : "Copy Download Link"}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 px-4 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold rounded-lg transition-colors shadow-sm cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </motion.div>
+    <Modal title="Send to phone" onClose={onClose}>
+      <div className="flex flex-col items-center text-center">
+        {/* QR codes need dark squares on white, in dark mode too. */}
+        <div className="flex h-60 w-60 items-center justify-center rounded-card border border-border bg-white p-2">
+          {ready ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={job.qrSrc} alt="QR code that opens the file on your phone" className="h-full w-full" />
+          ) : (
+            <p className="text-sm tabular-nums text-neutral-700" role="status">
+              Uploading… {job.progress}%
+            </p>
+          )}
+        </div>
+        <p className="mt-4 text-sm">
+          {ready ? "Point your phone's camera at the code to open the file." : "The code appears when the upload is done."}
+        </p>
+        {job.isLocalLan && (
+          <p className="mt-1 text-sm text-muted-foreground">Your phone has to be on the same Wi-Fi.</p>
+        )}
+        {ready && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Works until {new Date(job.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.
+          </p>
+        )}
+        <button type="button" disabled={!ready} onClick={() => void copyLink()} className={buttonClass({ className: "mt-5" })}>
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copied ? "Link copied" : "Copy link"}
+        </button>
       </div>
-    </AnimatePresence>
+    </Modal>
   );
 }

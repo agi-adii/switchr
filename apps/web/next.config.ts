@@ -5,7 +5,22 @@ const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV !== "production",
+  // Only small files are stored up front. The video, AI and PDF engines are large
+  // (over 120 MB together), so app/sw.ts stores each one the first time it is used.
+  globPublicPatterns: ["*.{png,svg,ico}"],
 });
+
+/** Old addresses of tools that were merged into one page. */
+const MERGED_TOOLS: { source: string; query?: Record<string, string>; destination: string }[] = [
+  { source: "/pdf-tools", query: { tab: "protect|protect-pdf" }, destination: "/convert/protect-pdf" },
+  { source: "/pdf-tools", query: { tab: "unlock|unlock-pdf" }, destination: "/convert/unlock-pdf" },
+  { source: "/pdf-tools", query: { tab: "text|text-to-pdf" }, destination: "/convert/text-to-pdf" },
+  { source: "/compress", query: { tab: "pdf" }, destination: "/convert/compress-pdf" },
+  { source: "/compress", query: { type: "pdf" }, destination: "/convert/compress-pdf" },
+  { source: "/tools/archive", query: { tab: "extract" }, destination: "/convert/extract-zip" },
+  { source: "/tools/archive", destination: "/convert/create-zip" },
+  { source: "/account", destination: "/history" },
+];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -32,6 +47,16 @@ const nextConfig: NextConfig = {
       };
     }
     return config;
+  },
+  async redirects() {
+    return MERGED_TOOLS.map(({ source, query, destination }) => ({
+      source,
+      destination,
+      permanent: true,
+      ...(query && {
+        has: Object.entries(query).map(([key, value]) => ({ type: "query" as const, key, value })),
+      }),
+    }));
   },
   async headers() {
     return [

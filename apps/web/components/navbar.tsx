@@ -1,199 +1,207 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SearchPalette } from "@/components/search-palette";
-import { Search, Menu, X, DownloadCloud } from "lucide-react";
-import { usePwa } from "@/lib/pwa-context";
+import { ArrowRight, ChevronDown, History, Home, LayoutGrid, Menu, Repeat, Search, X } from "lucide-react";
+import { InstallButton } from "@/components/install-button";
+import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { buttonClass } from "@/components/ui/button";
+import { TOOL_CATEGORIES, toolsIn } from "@/lib/tools-catalog";
+import { cn } from "@/lib/utils";
 
-const CENTER_NAV_LINKS = [
-  { label: "Merge PDF", href: "/convert/merge-pdf" },
-  { label: "Split PDF", href: "/convert/split-pdf" },
-  { label: "Compress PDF", href: "/compress?tab=pdf" },
-  { label: "Convert PDF", href: "/pdf-tools" },
-  { label: "AI Enhancer", href: "/tools/enhance" },
-  { label: "All Tools", href: "/tools" },
-];
+const SearchDialog = dynamic(() => import("@/components/search-dialog").then((m) => m.SearchDialog), { ssr: false });
 
-const MOBILE_EXTRA_LINKS = [
-  { label: "Image Converter", href: "/convert/images" },
-  { label: "Video Converter", href: "/convert/video" },
-  { label: "Audio Converter", href: "/convert/audio" },
-  { label: "ZIP Archive Studio", href: "/tools/archive" },
-  { label: "Conversion History", href: "/history" },
-  { label: "My Workspace", href: "/account" },
-  { label: "About & Privacy", href: "/about" },
-];
+const TOOLS_PER_CATEGORY = 5;
 
 export function Navbar() {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { isInstallable, isInstalled, promptInstall } = usePwa();
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen((prev) => !prev);
+        setSearchOpen((open) => !open);
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const isLinkActive = (href: string) => {
-    const basePath = href.split("?")[0];
-    if (basePath === "/") return pathname === "/";
-    return pathname === basePath || pathname.startsWith(`${basePath}/`);
-  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
+  const close = () => setMenuOpen(false);
+  const current = (href: string) => (pathname === href ? ("page" as const) : undefined);
 
   return (
-    <>
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <svg
-              className="h-8 w-8"
-              viewBox="0 0 36 36"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M18 4C11.3726 4 6 9.37258 6 16H14C14 13.7909 15.7909 12 18 12H26V4H18Z"
-                fill="#EE5448"
-              />
-              <path
-                d="M18 32C24.6274 32 30 26.6274 30 20H22C22 22.2091 20.2091 24 18 24H10V32H18Z"
-                fill="#23272F"
-              />
-              <rect x="6" y="16" width="12" height="5" rx="2.5" fill="#EE5448" />
-              <rect x="18" y="15" width="12" height="5" rx="2.5" fill="#23272F" />
-            </svg>
-            <span className="text-lg font-semibold tracking-tight text-[#181A20]">
-              SwitchRX
-            </span>
-          </Link>
+    <header className="sticky top-0 z-40 border-b border-border bg-card">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
+        <Link href="/" onClick={close} aria-label="Switchr home" className="mr-auto inline-flex min-h-11 items-center lg:mr-6">
+          <Logo />
+        </Link>
 
-          {/* Center Nav Links */}
-          <nav className="hidden lg:flex items-center gap-5 xl:gap-6 whitespace-nowrap text-sm font-medium">
-            {CENTER_NAV_LINKS.map((link) => {
-              const active = isLinkActive(link.href);
-              return (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`transition-colors ${
-                    active
-                      ? "text-[#C2372D]"
-                      : "text-slate-600 hover:text-[#181A20]"
-                  }`}
-                >
-                  {link.label}
+        <button
+          ref={menuButton}
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls="tools-menu"
+          className={buttonClass({ variant: "quiet", className: "text-foreground max-lg:hidden" })}
+        >
+          Tools
+          <ChevronDown className={cn("h-4 w-4 transition-transform", menuOpen && "rotate-180")} />
+        </button>
+        <Link
+          href="/history"
+          onClick={close}
+          aria-current={current("/history")}
+          className={buttonClass({
+            variant: "quiet",
+            className: "text-foreground aria-[current]:bg-muted max-lg:hidden lg:mr-auto",
+          })}
+        >
+          History
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            setSearchOpen(true);
+          }}
+          aria-label="Search tools"
+          aria-keyshortcuts="Control+K Meta+K"
+          className={buttonClass({ className: "text-muted-foreground max-lg:w-11 max-lg:border-0 max-lg:px-0 lg:w-56 lg:justify-start" })}
+        >
+          <Search className="h-5 w-5 lg:h-4 lg:w-4" />
+          <span className="max-lg:hidden">Search tools</span>
+          <kbd className="ml-auto font-sans text-xs max-lg:hidden">Ctrl K</kbd>
+        </button>
+        <ThemeToggle />
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls="tools-menu"
+          aria-label="Menu"
+          className={buttonClass({ variant: "quiet", size: "icon", className: "-mr-2 lg:hidden" })}
+        >
+          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </div>
+
+      {menuOpen && (
+        <>
+          <div className="fixed inset-0 top-16 bg-black/30" onClick={close} aria-hidden />
+          <nav
+            id="tools-menu"
+            aria-label="Tools"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem-var(--tabbar))] overflow-y-auto border-b border-border bg-card shadow-pop"
+          >
+            <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:py-6">
+              <ul className="lg:grid lg:grid-cols-6 lg:gap-6">
+                {TOOL_CATEGORIES.map(({ id, label, icon: Icon }) => (
+                  <li key={id} className="max-lg:border-b max-lg:border-border">
+                    <Link
+                      href={`/tools?category=${id}`}
+                      onClick={close}
+                      className="flex min-h-12 items-center gap-3 font-semibold hover:text-ink lg:min-h-11"
+                    >
+                      <Icon className="h-5 w-5 text-muted-foreground lg:hidden" aria-hidden />
+                      {label}
+                      <ArrowRight className="ml-auto h-4 w-4 text-muted-foreground lg:hidden" aria-hidden />
+                    </Link>
+                    <ul className="max-lg:hidden">
+                      {toolsIn(id)
+                        .slice(0, TOOLS_PER_CATEGORY)
+                        .map((tool) => (
+                          <li key={tool.id}>
+                            <Link
+                              href={tool.href}
+                              onClick={close}
+                              aria-current={current(tool.href)}
+                              className="flex min-h-9 items-center text-sm text-muted-foreground hover:text-foreground hover:underline aria-[current]:font-semibold aria-[current]:text-ink"
+                            >
+                              {tool.title}
+                            </Link>
+                          </li>
+                        ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center gap-2 pt-3 lg:mt-4 lg:border-t lg:border-border">
+                <Link href="/tools" onClick={close} aria-current={current("/tools")} className={buttonClass()}>
+                  All tools
                 </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Actions */}
-          <div className="flex items-center gap-3 sm:gap-4 whitespace-nowrap">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-100/80 hover:text-[#181A20] transition-colors cursor-pointer"
-              title="Search tools (Ctrl+K)"
-              aria-label="Search tools"
-            >
-              <Search className="h-4 w-4 shrink-0" />
-              <span className="hidden lg:inline">Search</span>
-              <kbd className="hidden xl:inline rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-                Ctrl K
-              </kbd>
-            </button>
-
-            {isInstallable && !isInstalled && (
-              <button
-                type="button"
-                onClick={() => promptInstall()}
-                className="hidden lg:inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-                title="Install SwitchRX offline app"
-              >
-                <DownloadCloud className="h-4 w-4" />
-                <span>Install</span>
-              </button>
-            )}
-
-            <Link
-              href="/history"
-              className="hidden xl:inline-block text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
-            >
-              History
-            </Link>
-
-            <Link
-              href="/account"
-              className="hidden sm:inline-flex h-9 items-center rounded-lg bg-[#D63F33] px-4 text-sm font-medium text-white hover:bg-[#C2372D] transition-colors"
-            >
-              Workspace
-            </Link>
-
-            {/* Mobile Hamburger Button */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              aria-label="Toggle Menu"
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Clean White Mobile Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200/90 bg-white px-4 py-4 shadow-md">
-            <div className="grid grid-cols-1 gap-1">
-              {[...CENTER_NAV_LINKS, ...MOBILE_EXTRA_LINKS].map((link) => {
-                const active = isLinkActive(link.href);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-slate-100 text-[#181A20]"
-                        : "text-[#22252A] hover:bg-slate-100"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
-
-              {isInstallable && !isInstalled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    promptInstall();
-                  }}
-                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-[#EE5448] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#dc4438] transition-colors cursor-pointer"
-                >
-                  <DownloadCloud className="h-4 w-4" />
-                  <span>Install Offline App</span>
-                </button>
-              )}
+                <Link href="/about" onClick={close} className={buttonClass({ variant: "quiet" })}>
+                  About
+                </Link>
+                <Link href="/faq" onClick={close} className={buttonClass({ variant: "quiet" })}>
+                  Help
+                </Link>
+                <InstallButton />
+              </div>
             </div>
-          </div>
-        )}
-      </header>
+          </nav>
+        </>
+      )}
 
-      <SearchPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
-    </>
+      {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
+    </header>
+  );
+}
+
+const TABS = [
+  { label: "Home", href: "/", icon: Home, covers: [] },
+  { label: "Convert", href: "/convert", icon: Repeat, covers: ["/convert"] },
+  { label: "All tools", href: "/tools", icon: LayoutGrid, covers: ["/tools", "/pdf-tools", "/compress"] },
+  { label: "History", href: "/history", icon: History, covers: ["/history"] },
+];
+
+/** The phone tab bar. Its height is the --tabbar token, which sticky buttons sit above. */
+export function TabBar() {
+  const pathname = usePathname();
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 h-[var(--tabbar)] border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <ul className="grid h-full grid-cols-4">
+        {TABS.map(({ label, href, icon: Icon, covers }) => {
+          const active =
+            pathname === href || covers.some((start) => pathname === start || pathname.startsWith(`${start}/`));
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-full flex-col items-center justify-center gap-1 text-xs font-medium",
+                  active ? "text-ink" : "text-muted-foreground"
+                )}
+              >
+                <Icon className="h-5 w-5" aria-hidden />
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

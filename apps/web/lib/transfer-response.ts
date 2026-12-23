@@ -24,7 +24,7 @@ function buildUploadingHtmlPage(fileName: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <meta http-equiv="refresh" content="2" />
-  <title>Preparing File Download | SwitchRX</title>
+  <title>Getting your file ready | Switchr</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -89,8 +89,8 @@ function buildUploadingHtmlPage(fileName: string): string {
 <body>
   <main class="card">
     <div class="spinner" aria-hidden="true"></div>
-    <h1>Preparing your file</h1>
-    <p>Preparing your file — download will begin automatically in a moment...</p>
+    <h1>Getting your file ready</h1>
+    <p>This page opens it in a moment.</p>
     <div class="file">${safeDisplayName}</div>
   </main>
 </body>
@@ -104,7 +104,7 @@ function buildExpiredHtmlPage(): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Transfer Link Expired | SwitchRX</title>
+  <title>This link has expired | Switchr</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -157,7 +157,7 @@ function buildExpiredHtmlPage(): string {
       width: 100%;
       padding: 12px 18px;
       border-radius: 12px;
-      background: #EE5448;
+      background: #D13A2E;
       color: #FFFFFF;
       text-decoration: none;
       font-size: 14px;
@@ -168,9 +168,9 @@ function buildExpiredHtmlPage(): string {
 <body>
   <main class="card">
     <div class="badge">⏱</div>
-    <h1>Temporary transfer link expired</h1>
-    <p>Temporary transfer link expired — files auto-delete after 15 minutes for privacy. Generate a new QR code on your computer to transfer again.</p>
-    <a class="btn" href="/">Open SwitchRX</a>
+    <h1>This link has expired</h1>
+    <p>Links work for 15 minutes. On your computer, choose Send to phone again to get a new code.</p>
+    <a class="btn" href="/">Open Switchr</a>
   </main>
 </body>
 </html>`;

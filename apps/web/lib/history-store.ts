@@ -1,64 +1,72 @@
+/**
+ * The list of finished files, kept in this browser only. Details survive a reload;
+ * the files themselves are held in memory, so they can be saved again until the tab closes.
+ */
 export interface HistoryItem {
   id: string;
   fileName: string;
   fromFormat: string;
   toFormat: string;
   originalSize: number;
-  convertedSize?: number;
+  convertedSize: number;
   timestamp: number;
-  downloadUrl?: string;
-  category: string;
 }
 
 const STORAGE_KEY = "switchr_conversion_history";
+const MAX_ITEMS = 30;
+const MAX_FILES = 10;
 
-export function getHistory(): HistoryItem[] {
-  if (typeof window === "undefined") return [];
+const recentFiles = new Map<string, Blob>();
+const listeners = new Set<() => void>();
+const EMPTY: HistoryItem[] = [];
+let cache: HistoryItem[] | null = null;
+
+function read(): HistoryItem[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    // Guard against corrupted/foreign values: spreading a non-array would throw on save
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-export function saveHistoryItem(item: Omit<HistoryItem, "id" | "timestamp">): HistoryItem {
-  if (typeof window === "undefined") {
-    return { ...item, id: Math.random().toString(), timestamp: Date.now() };
-  }
-
-  const current = getHistory();
-  const newItem: HistoryItem = {
-    ...item,
-    id: Math.random().toString(36).substring(2, 9),
-    timestamp: Date.now(),
-  };
-
-  // Keep last 30 conversions
-  const updated = [newItem, ...current].slice(0, 30);
+function write(items: HistoryItem[]): void {
+  cache = items;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch (e) {
-    console.warn("Local storage full or disabled", e);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Private windows can block storage. The list still works until the tab closes.
   }
-
-  return newItem;
+  listeners.forEach((notify) => notify());
 }
 
-export function deleteHistoryItem(id: string): void {
-  if (typeof window === "undefined") return;
-  const current = getHistory();
-  const updated = current.filter((item) => item.id !== id);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch (e) {
-    console.warn("Local storage full or disabled", e);
+// For useSyncExternalStore
+export function subscribeHistory(notify: () => void): () => void {
+  listeners.add(notify);
+  return () => listeners.delete(notify);
+}
+export const getHistory = (): HistoryItem[] => (cache ??= read());
+export const getServerHistory = (): HistoryItem[] => EMPTY;
+
+export function saveHistoryItem(item: Omit<HistoryItem, "id" | "timestamp">, file: Blob): void {
+  const id = crypto.randomUUID();
+  recentFiles.set(id, file);
+  for (const oldest of recentFiles.keys()) {
+    if (recentFiles.size <= MAX_FILES) break;
+    recentFiles.delete(oldest);
   }
+  write([{ ...item, id, timestamp: Date.now() }, ...getHistory()].slice(0, MAX_ITEMS));
+}
+
+/** The finished file, if it was made since this tab was opened. */
+export const getHistoryFile = (id: string): Blob | undefined => recentFiles.get(id);
+
+export function deleteHistoryItem(id: string): void {
+  recentFiles.delete(id);
+  write(getHistory().filter((item) => item.id !== id));
 }
 
 export function clearHistory(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(STORAGE_KEY);
+  recentFiles.clear();
+  write([]);
 }

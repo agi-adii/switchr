@@ -1,47 +1,30 @@
-"use client";
-
 import Link from "next/link";
-import { ChevronRight, Home } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 export interface BreadcrumbItem {
   label: string;
   href?: string;
 }
 
-interface Props {
-  items: BreadcrumbItem[];
-}
-
-export function Breadcrumbs({ items }: Props) {
+export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground mb-6">
-      <Link
-        href="/"
-        className="flex items-center gap-1 hover:text-foreground transition-colors"
-      >
-        <Home className="w-3.5 h-3.5" />
-        <span>Home</span>
-      </Link>
-      {items.map((item, idx) => {
-        const isLast = idx === items.length - 1;
-        return (
-          <div key={idx} className="flex items-center gap-1.5">
-            <ChevronRight className="w-3 h-3 text-muted-foreground/60 shrink-0" />
-            {item.href && !isLast ? (
-              <Link
-                href={item.href}
-                className="hover:text-foreground transition-colors font-medium"
-              >
-                {item.label}
-              </Link>
+    <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+      <ol className="flex flex-wrap items-center gap-x-1">
+        {[{ label: "Home", href: "/" }, ...items].map(({ label, href }) => (
+          <li key={label} className="flex items-center gap-1">
+            {href ? (
+              <>
+                <Link href={href} className="inline-flex min-h-11 min-w-11 items-center hover:text-foreground hover:underline">
+                  {label}
+                </Link>
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </>
             ) : (
-              <span className="text-foreground font-semibold truncate max-w-[200px]">
-                {item.label}
-              </span>
+              <span aria-current="page">{label}</span>
             )}
-          </div>
-        );
-      })}
+          </li>
+        ))}
+      </ol>
     </nav>
   );
 }

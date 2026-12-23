@@ -46,12 +46,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       // Network status listeners
       const handleOnline = () => {
         setIsOffline(false);
-        toast.success("Back online! Network connection restored.");
+        toast.success("You're back online.");
       };
 
       const handleOffline = () => {
         setIsOffline(true);
-        toast.info("Offline mode active. Switchr continues working locally in your browser memory.", {
+        toast.info("You're offline. Tools you have already used still work.", {
           duration: 5000,
         });
       };
@@ -70,7 +70,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
               if (installingWorker) {
                 installingWorker.addEventListener("statechange", () => {
                   if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
-                    toast.info("A new version of Switchr is ready. Refresh to update!", {
+                    toast.info("A new version of Switchr is ready.", {
                       action: {
                         label: "Refresh",
                         onClick: () => window.location.reload(),
@@ -105,7 +105,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         setIsInstalled(true);
         setIsInstallable(false);
         setDeferredPrompt(null);
-        toast.success("Switchr installed successfully! You can now launch it anytime from your desktop or home screen.");
+        toast.success("Switchr is installed. Open it from your home screen or desktop.");
       };
 
       window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
@@ -123,7 +123,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
   const promptInstall = useCallback(async (): Promise<boolean> => {
     if (!deferredPrompt) {
-      toast.info("To install Switchr: tap the browser menu (⋮ or Share) and select 'Add to Home screen' or 'Install App'.");
+      toast.info("Open your browser's menu or Share button, then choose Add to Home Screen or Install.");
       return false;
     }
 

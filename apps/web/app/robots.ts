@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/site-config";
 
 export default function robots(): MetadataRoute.Robots {
   const allowPaths = ["/", "/api/og", "/llms.txt"];
-  const disallowPaths = ["/account", "/history"];
+  const disallowPaths = ["/history"];
 
   return {
     rules: [

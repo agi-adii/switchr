@@ -3,9 +3,9 @@ import type { MetadataRoute } from 'next'
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Switchr - Universal File Converter & PDF Suite',
+    name: 'Switchr - File Converter & PDF Tools',
     short_name: 'Switchr',
-    description: 'Universal client-side file converter and PDF management suite. 100% private in-browser WebAssembly execution.',
+    description: 'Free file tools that run in your browser: PDF, image, video, audio, documents and ZIP.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -50,34 +50,10 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
     shortcuts: [
-      {
-        name: 'Convert Images',
-        short_name: 'Images',
-        description: 'Convert JPG, PNG, WebP, HEIC and SVG files',
-        url: '/convert/images',
-        icons: [{ src: '/icon-192.png', sizes: '192x192' }],
-      },
-      {
-        name: 'PDF Management Suite',
-        short_name: 'PDF Tools',
-        description: 'Merge, split, protect, unlock and extract PDFs',
-        url: '/pdf-tools',
-        icons: [{ src: '/icon-192.png', sizes: '192x192' }],
-      },
-      {
-        name: 'AI Photo Enhancer',
-        short_name: 'AI Enhancer',
-        description: 'Auto-calibrate tone, detail and upscale photos',
-        url: '/tools/enhance',
-        icons: [{ src: '/icon-192.png', sizes: '192x192' }],
-      },
-      {
-        name: 'Compress Files',
-        short_name: 'Compress',
-        description: 'Reduce file sizes with high visual quality',
-        url: '/compress',
-        icons: [{ src: '/icon-192.png', sizes: '192x192' }],
-      },
-    ],
+      ['Merge PDF', '/convert/merge-pdf'],
+      ['Compress PDF', '/convert/compress-pdf'],
+      ['HEIC to JPG', '/convert/heic-to-jpg'],
+      ['All tools', '/tools'],
+    ].map(([name, url]) => ({ name, url, icons: [{ src: '/icon-192.png', sizes: '192x192' }] })),
   }
 }
