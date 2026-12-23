@@ -9,10 +9,13 @@
  */
 
 import type * as OrtType from "onnxruntime-web";
+import { isCancelled } from "@/lib/tool-errors";
 
 let ortInstance: typeof OrtType | null = null;
 let cachedSession: OrtType.InferenceSession | null = null;
 let cachedProvider: "webgpu" | "wasm" = "wasm";
+/** Set when the graphics chip accepted the model but failed while running it. */
+let avoidWebgpu = false;
 let initPromise: Promise<{ session: OrtType.InferenceSession; provider: "webgpu" | "wasm" }> | null = null;
 
 export interface NeuralEngineInfo {
@@ -88,15 +91,13 @@ export async function getRealEsrganSession(
     }
 
     const modelLocalPath = "/models/realesr-general-x4v3.onnx";
-    const modelCdnPath =
-      "https://huggingface.co/Heliosoph/realesrgan-onnx/resolve/main/realesr-general-x4v3.onnx";
 
     const hw = checkNeuralHardware();
     let session: OrtType.InferenceSession | null = null;
     let providerUsed: "webgpu" | "wasm" = "wasm";
 
     // 1. Try WebGPU first if supported
-    if (hw.webgpu) {
+    if (hw.webgpu && !avoidWebgpu) {
       try {
         if (onStatusUpdate) onStatusUpdate("Compiling WebGPU neural shaders...");
         session = await ort.InferenceSession.create(modelLocalPath, {
@@ -112,21 +113,12 @@ export async function getRealEsrganSession(
     // 2. Fallback to WASM
     if (!session) {
       if (onStatusUpdate) onStatusUpdate("Initializing WASM neural engine...");
-      try {
-        session = await ort.InferenceSession.create(modelLocalPath, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-        });
-        providerUsed = "wasm";
-      } catch (localErr) {
-        console.warn("Local model load failed, attempting CDN fallback:", localErr);
-        if (onStatusUpdate) onStatusUpdate("Downloading Real-ESRGAN weights...");
-        session = await ort.InferenceSession.create(modelCdnPath, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-        });
-        providerUsed = "wasm";
-      }
+      // Only from this site: visitors are told that no other server is involved.
+      session = await ort.InferenceSession.create(modelLocalPath, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all",
+      });
+      providerUsed = "wasm";
     }
 
     cachedSession = session;
@@ -178,12 +170,31 @@ async function runTileInference(
   };
 }
 
+/** Enlarges on the graphics chip, and starts again on the processor if the chip can't do it. */
+export async function realEsrganUpscale(
+  sourceCanvas: HTMLCanvasElement,
+  scale: 2 | 4,
+  onProgress?: (progress: number, statusText?: string) => void
+): Promise<HTMLCanvasElement> {
+  try {
+    return await upscaleOnce(sourceCanvas, scale, onProgress);
+  } catch (err) {
+    if (isCancelled(err) || !cachedSession || cachedProvider !== "webgpu") throw err;
+    console.warn("WebGPU failed while running, using WASM instead:", err);
+    avoidWebgpu = true;
+    const failed = cachedSession;
+    cachedSession = null;
+    await failed.release().catch(() => {});
+    return upscaleOnce(sourceCanvas, scale, onProgress);
+  }
+}
+
 /**
  * Seamless Tiled Real-ESRGAN Neural Super-Resolution
  * Automatically divides large images into memory-safe tiles,
  * runs deep-learning super-resolution, and seamlessly blends borders.
  */
-export async function realEsrganUpscale(
+async function upscaleOnce(
   sourceCanvas: HTMLCanvasElement,
   scale: 2 | 4,
   onProgress?: (progress: number, statusText?: string) => void

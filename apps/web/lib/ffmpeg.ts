@@ -25,35 +25,14 @@ export const loadFfmpeg = async (): Promise<FFmpeg> => {
   if (loadPromise) return loadPromise;
 
   loadPromise = (async () => {
+    // Only from this site: visitors are told that no other server is involved.
     const instance = new FFmpeg();
-
-    try {
-      const test = await fetch("/ffmpeg/ffmpeg-core.js", { method: "HEAD" });
-      if (test.ok) {
-        await instance.load({
-          coreURL: await toBlobURL("/ffmpeg/ffmpeg-core.js", "text/javascript"),
-          wasmURL: await toBlobURL("/ffmpeg/ffmpeg-core.wasm", "application/wasm"),
-        });
-        ffmpeg = instance;
-        return ffmpeg;
-      }
-    } catch (err) {
-      console.warn("Local FFmpeg core not found, falling back to CDN:", err);
-    }
-
-    try {
-      const cdnURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
-      await instance.load({
-        coreURL: await toBlobURL(`${cdnURL}/ffmpeg-core.js`, "text/javascript"),
-        wasmURL: await toBlobURL(`${cdnURL}/ffmpeg-core.wasm`, "application/wasm"),
-      });
-      ffmpeg = instance;
-      return ffmpeg;
-    } catch (err) {
-      ffmpeg = null;
-      loadPromise = null;
-      throw err;
-    }
+    await instance.load({
+      coreURL: await toBlobURL("/ffmpeg/ffmpeg-core.js", "text/javascript"),
+      wasmURL: await toBlobURL("/ffmpeg/ffmpeg-core.wasm", "application/wasm"),
+    });
+    ffmpeg = instance;
+    return instance;
   })();
 
   try {
@@ -87,7 +66,7 @@ export const convertFile = async (
   toFormat: string,
   onProgress: (progress: number) => void,
   options: ConvertMediaOptions = {}
-): Promise<string> => {
+): Promise<Blob> => {
   const { name } = file;
   const ext = name.split(".").pop()?.toLowerCase() || "bin";
   const fmt = toFormat.toLowerCase();
@@ -185,9 +164,7 @@ export const convertFile = async (
     }
 
     const data = await ffmpegInstance.readFile(outputName);
-    const blob = new Blob([data as any], { type: getMimeType(fmt) });
-
-    return URL.createObjectURL(blob);
+    return new Blob([data as BlobPart], { type: getMimeType(fmt) });
   } finally {
     try {
       ffmpegInstance.off("progress", progressHandler);
